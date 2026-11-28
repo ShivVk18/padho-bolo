@@ -1,0 +1,13 @@
+**/node_modules
+**/.venv
+**/dist
+**/dev-dist
+**/data
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/coverage
+**/*.db
+.git
+.github
+docs

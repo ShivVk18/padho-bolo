@@ -1,0 +1,66 @@
+# Padho Bolo — zero-config local stack.
+#   docker compose up --build                → http://localhost:8080
+#   docker compose --profile llm up --build  → also runs Ollama and pulls the model (optional)
+# Every variable has a default; no .env file is needed.
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: padho-bolo-backend
+    restart: unless-stopped
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      WHISPER_COMPUTE: ${WHISPER_COMPUTE:-int8}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      LLM_TIMEOUT_SEC: ${LLM_TIMEOUT_SEC:-8}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/padho.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      MAX_AUDIO_SEC: ${MAX_AUDIO_SEC:-90}
+      HF_HOME: /models
+    volumes:
+      - whisper-models:/models
+      - padho-data:/data
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: padho-bolo-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+
+  # ---- Optional local LLM: docker compose --profile llm up ----
+  # Without this profile the backend falls back to Hindi templates automatically.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["llm"]
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+
+  ollama-init:
+    image: ollama/ollama:latest
+    profiles: ["llm"]
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      PULL_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'for i in $$(seq 1 30); do ollama list >/dev/null 2>&1 && break; sleep 2; done; ollama pull "$$PULL_MODEL"'
+    restart: "no"
+
+volumes:
+  whisper-models:
+  padho-data:
+  ollama-models:
