@@ -27,7 +27,7 @@ export default defineConfig({
         start_url: ".",
         icons: [{ src: "favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },
-      workbox: { navigateFallbackDenylist: [/^\/api/], globPatterns: ["**/*.{js,css,html,svg,woff2}"] },
+      workbox: { navigateFallbackDenylist: [/^\/api/], globPatterns: ["**/*.{js,css,html,svg,woff2}", "images/owl-*.png"] },
     }),
   ],
   resolve: {

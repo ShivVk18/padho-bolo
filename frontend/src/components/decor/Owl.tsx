@@ -24,7 +24,7 @@ const fillBox = { transformBox: "fill-box" as const };
  * idle: blinks and bobs · listening: tilts head, sound rings · thinking: holds a magnifying glass ·
  * happy: wings up with sparkles. All motion is disabled under prefers-reduced-motion.
  */
-export function Owl({ mood, size = 160, className }: OwlProps) {
+export function OwlSvg({ mood, size = 160, className }: OwlProps) {
   const reduce = !!useReducedMotion();
   const loop = (duration: number, extra: Record<string, unknown> = {}) =>
     reduce ? undefined : { duration, repeat: Infinity, ease: "easeInOut" as const, ...extra };

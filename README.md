@@ -156,6 +156,10 @@ cloudflared tunnel --url http://localhost:8080
 # open the printed https://….trycloudflare.com URL on the phone
 ```
 
+## Images
+
+Landing-page photos and the "उल्लू दीदी" mascot images in `frontend/public/images/` are **AI-generated and illustrative** (the site footer says so). They are web-optimised copies (~1.2 MB total) produced by `python3 scripts/prepare_images.py` from large source PNGs kept locally in `design/source-images/` (git-ignored). Every image has English + Hindi alt text. If a mascot image is missing, the app falls back to the original inline-SVG owl.
+
 ## Privacy
 
 - Children's **audio is deleted immediately after transcription** — on success and on error. Only text and scores are stored.

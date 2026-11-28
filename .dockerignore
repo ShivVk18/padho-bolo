@@ -4,7 +4,6 @@
 **/dev-dist
 data
 backend/data
-frontend/public/images
 **/__pycache__
 **/*.pyc
 **/.pytest_cache
@@ -13,3 +12,4 @@ frontend/public/images
 .git
 .github
 docs
+design/source-images

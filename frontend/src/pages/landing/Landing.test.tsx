@@ -29,4 +29,19 @@ describe("Landing page", () => {
     expect(screen.getAllByText(/illustrative, not a real quote/)).toHaveLength(3);
     expect(screen.getAllByRole("img", { name: /उल्लू दीदी/ }).length).toBeGreaterThan(0);
   });
+
+  test("uses the provided images with bilingual alt text and an AI-image note", () => {
+    const { container } = render(<Landing />);
+    const files = [...container.querySelectorAll("img")].map((i) => i.getAttribute("src")!.split("/").pop());
+    for (const f of ["hero.webp", "problem.webp", "step-1.webp", "step-2.webp", "step-3.webp", "step-4.webp", "why-voice.webp", "celebration.webp", "community.webp"]) {
+      expect(files).toContain(f);
+    }
+    for (const img of container.querySelectorAll("img")) {
+      const alt = img.getAttribute("alt") ?? "";
+      expect(alt).toMatch(/[A-Za-z]/); // English
+      expect(alt).toMatch(/[\u0900-\u097F]/); // Hindi
+    }
+    expect(screen.getByText(/Images are AI-generated and illustrative\./)).toBeInTheDocument();
+  });
 });
+

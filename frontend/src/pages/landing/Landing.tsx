@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import tokens from "@contracts/design-tokens.json";
 import { Blob, Doodle, FloatingBadge, Owl, WavyUnderline } from "@/components/decor";
 import { ChildReading, HeroMotherChild } from "@/assets/illustrations";
+import { PhotoCard } from "./PhotoCard";
 
 const GITHUB_URL = "https://github.com/ShivVk18/padho-bolo";
 const DEMO_URL = `${import.meta.env.BASE_URL}?demo=1`;
@@ -90,11 +91,23 @@ const icons = {
   ),
 };
 
+const ALT = {
+  hero: "A mother in a red saree smiles as her daughter reads from a phone, sitting on a charpai outside their home — एक माँ मुस्कुराते हुए अपनी बेटी को फ़ोन पर पढ़ते देख रही हैं",
+  problem: "A girl frowns at a schoolbook while her mother looks on, unsure how to help — एक बच्ची किताब पढ़ने में अटक रही है और माँ सोच रही हैं कि कैसे मदद करें",
+  whyVoice: "A smiling mother listens to her phone at home — एक माँ घर पर मुस्कुराते हुए फ़ोन पर बात सुन रही हैं",
+  celebration: "A girl reads a book aloud to her mother and grandmother, who listen proudly — बच्ची माँ और दादी को किताब पढ़कर सुना रही है",
+  community: "Mothers and children sit together on a mat in a bright classroom, learning on their phones with a volunteer — एक कक्षा में माँएँ और बच्चे स्वयंसेविका के साथ फ़ोन पर सीख रहे हैं",
+};
+
 const steps = [
-  { title: "Parent taps", hi: "माँ बटन दबाती हैं", body: "One big button. The app speaks every instruction in simple Hindi — no reading needed.", icon: icons.tap, bg: c.sunshine },
-  { title: "Child reads", hi: "बच्चा पढ़ता है", body: "A short, original, class-level Hindi story appears. The child reads it aloud.", icon: icons.book, bg: c.pink },
-  { title: "AI listens", hi: "AI सुनता है", body: "Open-source Whisper transcribes on your own server; code compares word by word.", icon: icons.ear, bg: c.periwinkle },
-  { title: "App speaks", hi: "ऐप बोलकर बताता है", body: "Warm spoken feedback: words per minute, tricky words, and what to practise tomorrow.", icon: icons.speaker, bg: c.soft },
+  { title: "Parent taps", hi: "माँ बटन दबाती हैं", body: "One big button. The app speaks every instruction in simple Hindi — no reading needed.", icon: icons.tap, bg: c.sunshine,
+    img: "step-1.webp", alt: "A mother's hand with bangles taps a big orange button on a phone — माँ फ़ोन पर बड़ा नारंगी बटन दबा रही हैं" },
+  { title: "Child reads", hi: "बच्चा पढ़ता है", body: "A short, original, class-level Hindi story appears. The child reads it aloud.", icon: icons.book, bg: c.pink,
+    img: "step-2.webp", alt: "A girl reads a story aloud from a phone — बच्ची फ़ोन पर कहानी ज़ोर से पढ़ रही है" },
+  { title: "AI listens", hi: "AI सुनता है", body: "Open-source Whisper transcribes on your own server; code compares word by word.", icon: icons.ear, bg: c.periwinkle,
+    img: "step-3.webp", alt: "Mother and daughter lean in over a phone on a small table, waiting for the result — माँ और बेटी फ़ोन पर नतीजे का इंतज़ार कर रही हैं" },
+  { title: "App speaks", hi: "ऐप बोलकर बताता है", body: "Warm spoken feedback: words per minute, tricky words, and what to practise tomorrow.", icon: icons.speaker, bg: c.soft,
+    img: "step-4.webp", alt: "The mother listens to the phone and smiles while her daughter claps — माँ फ़ोन पर सुनकर मुस्कुरा रही हैं और बेटी ताली बजा रही है" },
 ];
 
 const stats = [
@@ -197,24 +210,61 @@ export default function Landing() {
               </div>
             </div>
 
-            <div className="relative mx-auto w-full max-w-[420px]">
-              <div className="relative aspect-square overflow-hidden rounded-full bg-[#F7EFE4]">
-                <HeroMotherChild className="absolute inset-x-0 bottom-0 h-[92%] w-full" />
-              </div>
-              <Doodle type="star" size={34} className="absolute -left-2 top-6" />
-              <Doodle type="heart" size={28} className="absolute right-2 top-0" />
-              <Doodle type="squiggle" size={44} className="absolute -bottom-2 left-10" />
-              <Doodle type="arrow" size={40} className="absolute -left-10 bottom-24 hidden sm:block" />
-              <FloatingBadge color={c.card} delay={0} className="absolute left-0 top-1/3 text-sm sm:-left-6">
+            <PhotoCard
+              src="hero.webp"
+              alt={ALT.hero}
+              width={1200}
+              height={670}
+              tone="yellow"
+              tilt={-4}
+              priority
+              className="mx-auto w-full max-w-[560px]"
+              imgClassName="aspect-[4/3]"
+              fallback={<HeroMotherChild className="block aspect-[4/3] w-full" />}
+            >
+              <Doodle type="star" size={34} className="absolute -left-3 -top-4" />
+              <Doodle type="heart" size={28} className="absolute -right-2 -top-5" />
+              <Doodle type="squiggle" size={44} className="absolute -bottom-6 left-10" />
+              <Doodle type="arrow" size={40} className="absolute -left-12 bottom-16 hidden sm:block" />
+              <FloatingBadge color={c.card} delay={0} className="absolute -left-2 top-1/3 text-sm sm:-left-8">
                 <span aria-hidden="true">📈</span> +12 words
               </FloatingBadge>
-              <FloatingBadge color={c.sunshine} delay={0.6} className="absolute right-0 top-10 text-sm sm:-right-4">
+              <FloatingBadge color={c.sunshine} delay={0.6} className="absolute -right-2 top-6 text-sm sm:-right-6">
                 42 WPM
               </FloatingBadge>
-              <FloatingBadge color={c.pink} delay={1.2} className="absolute bottom-8 right-2 text-sm">
+              <FloatingBadge color={c.pink} delay={1.2} className="absolute -bottom-4 right-6 text-sm">
                 हिंदी
               </FloatingBadge>
+            </PhotoCard>
+          </div>
+        </section>
+
+        {/* ---------- Problem ---------- */}
+        <section aria-labelledby="problem-title" className="relative overflow-hidden py-12">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 md:grid-cols-2">
+            <div className="md:order-2">
+              <h2 id="problem-title" className="text-3xl font-extrabold sm:text-4xl">
+                She wants to help. She <WavyUnderline color={c.pink}>can't tell</WavyUnderline> if it was right.
+              </h2>
+              <p className="mt-4 text-lg text-[#4A4760]">
+                Millions of parents of Class 1–3 children never had the chance to learn to read well themselves. Teachers check
+                oral reading fluency with a stopwatch and paper; at home there is no one to say whether the child read correctly.
+              </p>
             </div>
+            <PhotoCard
+              src="problem.webp"
+              alt={ALT.problem}
+              width={1200}
+              height={670}
+              tone="pink"
+              tilt={3}
+              className="mx-auto w-full max-w-[520px] md:order-1"
+            >
+              <Doodle type="sparkle" size={30} className="absolute -right-3 -top-4" />
+              <FloatingBadge color={c.card} delay={0.4} className="absolute -bottom-4 left-4 text-sm">
+                <span aria-hidden="true">🤔</span> सही पढ़ा?
+              </FloatingBadge>
+            </PhotoCard>
           </div>
         </section>
 
@@ -253,9 +303,27 @@ export default function Landing() {
             <p className="mt-2 text-[#4A4760]">One flow, four steps, about two minutes a day.</p>
             <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {steps.map((s, i) => (
-                <li key={s.title} className={card}>
-                  <Icon bg={s.bg}>{s.icon}</Icon>
-                  <h3 className="text-xl font-bold">
+                <li key={s.title} className={`${card} !p-4`}>
+                  <div className="relative mb-5">
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-[20px]"
+                      style={{ background: s.bg === c.soft ? c.sunshine : s.bg, transform: `rotate(${i % 2 ? 2 : -2}deg)` }}
+                    />
+                    <img
+                      src={`${import.meta.env.BASE_URL}images/${s.img}`}
+                      alt={s.alt}
+                      width={800}
+                      height={445}
+                      loading="lazy"
+                      decoding="async"
+                      className="relative block aspect-[16/10] w-full rounded-[18px] border-4 border-white object-cover"
+                    />
+                    <span className="absolute -bottom-4 left-3">
+                      <Icon bg={s.bg}>{s.icon}</Icon>
+                    </span>
+                  </div>
+                  <h3 className="mt-6 text-xl font-bold">
                     <span className="text-[#6B6880]">{i + 1}. </span>
                     {s.title}
                   </h3>
@@ -273,12 +341,22 @@ export default function Landing() {
         <section aria-labelledby="voice-title" className="relative overflow-hidden py-16">
           <Blob color={c.periwinkle} variant={3} className="absolute -left-20 top-10 w-72 opacity-25" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 md:grid-cols-2">
-            <div className="relative mx-auto w-full max-w-[380px]">
-              <div className="rounded-[24px] bg-white p-6 shadow-[0_8px_24px_rgba(30,27,46,0.08)]">
-                <ChildReading className="h-auto w-full" />
-              </div>
-              <Doodle type="sparkle" size={30} className="absolute -right-3 -top-3" />
-            </div>
+            <PhotoCard
+              src="why-voice.webp"
+              alt={ALT.whyVoice}
+              width={1200}
+              height={670}
+              tone="periwinkle"
+              tilt={-3}
+              className="mx-auto w-full max-w-[520px]"
+              fallback={<ChildReading className="block h-auto w-full bg-white p-6" />}
+            >
+              <Doodle type="sparkle" size={30} className="absolute -right-3 -top-4" />
+              <Doodle type="heart" size={26} className="absolute -bottom-4 left-8" />
+              <FloatingBadge color={c.sunshine} delay={0.3} className="absolute -right-2 bottom-6 text-sm">
+                <span aria-hidden="true">🔊</span> “आज 42 शब्द!”
+              </FloatingBadge>
+            </PhotoCard>
             <div>
               <h2 id="voice-title" className="text-3xl font-extrabold sm:text-4xl">
                 Why <WavyUnderline color={c.periwinkle}>voice</WavyUnderline> first?
@@ -323,6 +401,50 @@ export default function Landing() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        {/* ---------- Families & community ---------- */}
+        <section aria-labelledby="community-title" className="relative overflow-hidden py-16">
+          <Blob color={c.sunshine} variant={1} className="absolute -right-24 top-0 w-72 opacity-40" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 md:grid-cols-2">
+            <div>
+              <h2 id="community-title" className="text-3xl font-extrabold sm:text-4xl">
+                Small wins the whole <WavyUnderline color={c.primary}>family</WavyUnderline> can hear
+              </h2>
+              <p className="mt-4 text-lg text-[#4A4760]">
+                A daily two-minute reading turns into a moment to celebrate at home. Next on our roadmap: helping community groups
+                and NGOs run reading circles, with an opt-in dashboard and consent-based sync.
+              </p>
+              <PhotoCard
+                src="celebration.webp"
+                alt={ALT.celebration}
+                width={1200}
+                height={670}
+                tone="pink"
+                tilt={-2}
+                className="mt-8 w-full max-w-[420px]"
+              >
+                <FloatingBadge color={c.card} delay={0.5} className="absolute -right-3 -top-4 text-sm">
+                  <span aria-hidden="true">⭐</span> नया रिकॉर्ड
+                </FloatingBadge>
+              </PhotoCard>
+            </div>
+            <PhotoCard
+              src="community.webp"
+              alt={ALT.community}
+              width={1200}
+              height={670}
+              tone="periwinkle"
+              tilt={3}
+              className="mx-auto w-full max-w-[540px]"
+            >
+              <Doodle type="star" size={32} className="absolute -left-3 -top-4" />
+              <Doodle type="squiggle" size={44} className="absolute -bottom-6 right-12" />
+              <FloatingBadge color={c.sunshine} delay={0.9} className="absolute -left-3 bottom-8 text-sm">
+                Roadmap
+              </FloatingBadge>
+            </PhotoCard>
           </div>
         </section>
 
@@ -413,7 +535,7 @@ export default function Landing() {
           </div>
         </div>
         <p className="border-t border-white/10 px-4 py-4 text-center text-sm text-[#C9C6D9]">
-          Statistics cited are public benchmarks for context. Illustrations are original artwork.
+          Statistics cited are public benchmarks for context. Images are AI-generated and illustrative.
         </p>
       </footer>
     </div>
