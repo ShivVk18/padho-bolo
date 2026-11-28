@@ -4,9 +4,11 @@ import type {
   AssessResult,
   Child,
   ChildCreate,
+  ChildUpdate,
   Health,
   Passage,
   Progress,
+  ReadingLanguage,
 } from "@contracts/types";
 
 export const API_BASE: string = (import.meta.env.VITE_API_URL as string | undefined) || "/api";
@@ -122,9 +124,12 @@ export const api = {
   health: (signal?: AbortSignal) => request<Health>("/health", { timeoutMs: 4000, signal }),
   listChildren: () => request<Child[]>("/children"),
   createChild: (c: ChildCreate) => request<Child>("/children", { method: "POST", json: c }),
+  updateChild: (id: number, patch: ChildUpdate) => request<Child>(`/children/${id}`, { method: "PATCH", json: patch }),
   deleteChild: (id: number) => request<{ deleted: boolean }>(`/children/${id}`, { method: "DELETE" }),
-  nextPassage: (childId: number) => request<Passage>(`/passages/next?child_id=${childId}`),
-  progress: (childId: number) => request<Progress>(`/children/${childId}/progress`),
+  nextPassage: (childId: number, language?: ReadingLanguage) =>
+    request<Passage>(`/passages/next?child_id=${childId}${language ? `&language=${language}` : ""}`),
+  progress: (childId: number, language?: ReadingLanguage) =>
+    request<Progress>(`/children/${childId}/progress${language ? `?language=${language}` : ""}`),
   assess: (audio: Blob, childId: number, passageId: number) => {
     const form = new FormData();
     form.append("audio", audio, `reading.${extFor(audio.type)}`);

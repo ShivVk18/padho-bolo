@@ -8,6 +8,7 @@ import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n, type MessageKey } from "@/i18n";
 import { isRecordingSupported, Recorder } from "@/lib/recorder";
 import { speaker } from "@/lib/tts";
+import { readingLangOf } from "@/lib/service";
 import { BrowserListener, isWebSpeechSupported, type ListenError } from "@/lib/webspeech";
 import { useApp } from "@/state/context";
 
@@ -32,7 +33,8 @@ export default function Read() {
   const [level, setLevel] = useState(0);
   const [help, setHelp] = useState<MessageKey | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [ready, setReady] = useState(keepPassage && !!passage);
+  // Retrying the same story is only valid if it is still in the child's reading language.
+  const [ready, setReady] = useState(keepPassage && !!passage && passage.language === readingLangOf(child));
 
   const recorder = useRef<Recorder | null>(null);
   const listener = useRef<BrowserListener | null>(null);
@@ -143,7 +145,7 @@ export default function Read() {
     l.onActivity = (a) => setLevel(a ? 0.7 : 0.1);
     listener.current = l;
     try {
-      l.start("hi-IN");
+      l.start(passage?.language === "en" ? "en-IN" : "hi-IN");
       setPhase("listening");
     } catch {
       listener.current = null;
@@ -175,9 +177,15 @@ export default function Read() {
 
         <article className="rounded-card bg-card px-5 py-6 shadow-card" aria-busy={!ready}>
           {ready && passage ? (
-            <p className="font-reading text-[30px] leading-[1.9] text-ink" lang="hi">
-              {passage.text}
-            </p>
+            passage.language === "en" ? (
+              <p className="font-heading text-[30px] font-medium leading-[1.7] tracking-[0.01em] text-ink" lang="en">
+                {passage.text}
+              </p>
+            ) : (
+              <p className="font-reading text-[30px] leading-[1.9] text-ink" lang="hi">
+                {passage.text}
+              </p>
+            )
           ) : loadError ? (
             <p className="font-heading text-xl">{t("errorGeneric")}</p>
           ) : (

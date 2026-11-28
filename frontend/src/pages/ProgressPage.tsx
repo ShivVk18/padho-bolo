@@ -4,6 +4,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } fro
 import type { Progress } from "@contracts/types";
 import { Doodle } from "@/components/decor";
 import { Layout } from "@/components/Layout";
+import { ReadingLangSwitch } from "@/components/ReadingLang";
 import { NoVoiceNote, OwlSays, Pill, SpeakerButton } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
@@ -72,7 +73,7 @@ export default function ProgressPage() {
   const summary = progress
     ? lang === "hi"
       ? progress.weekly_summary_hi
-      : weeklySummary("en", child.name, progress.attempts)
+      : (progress.weekly_summary_en ?? weeklySummary("en", child.name, progress.attempts))
     : "";
 
   return (
@@ -83,6 +84,7 @@ export default function ProgressPage() {
           <SpeakerButton text={spoken} />
         </div>
         <NoVoiceNote text={spoken} />
+        <ReadingLangSwitch />
 
         {failed && <p className="rounded-card bg-card p-4 font-heading text-lg">{t("errorGeneric")}</p>}
 

@@ -39,35 +39,37 @@ async def assess(
     if passage is None:
         raise ApiError("passage_not_found")
     _ensure_asr_ready()
+    language = passage.language or "hi"  # the passage decides the language: Whisper, scoring bands, stats
 
     # Audio exists only inside this block; the temp dir is removed on exit (also on errors).
     async with prepared_audio(audio) as prepared:
         try:
-            words = await asyncio.to_thread(asr.transcribe, prepared.wav_path)
+            words = await asyncio.to_thread(asr.transcribe, prepared.wav_path, language)
         except asr.AsrNotReady as e:
             raise ApiError("asr_loading") from e
 
     transcript = " ".join(w["word"] for w in words)
-    result = scoring.score(passage.text, words, grade=int(child.grade))
+    result = scoring.score(passage.text, words, grade=int(child.grade), language=language)
 
-    # change_vs_last is computed against the previous attempt BEFORE saving this one.
-    previous = db.last_attempt(session, child.id)
+    # change_vs_last: vs the previous attempt in the SAME language, computed BEFORE saving this one.
+    previous = db.last_attempt(session, child.id, language)
     change_vs_last = int(result["cwpm"]) - int(previous.cwpm) if previous is not None else None
 
     attempt = db.save_attempt(session, child.id, passage.id, result, transcript,
-                              feedback_text="", feedback_source="template")
+                              feedback_text="", feedback_source="template", language=language)
     # Feedback after saving so the streak includes today's reading.
     streak = db.streak_days(session, child.id)
-    text, source = await asyncio.to_thread(
-        feedback.attempt_feedback_hi, child.name, int(result["cwpm"]), change_vs_last,
-        list(result["difficult_words"]), str(result["band"]), streak, int(result["correct"]),
-    )
+    fb_args = (child.name, int(result["cwpm"]), change_vs_last, list(result["difficult_words"]),
+               str(result["band"]), streak, int(result["correct"]), language)
+    text, source = await asyncio.to_thread(feedback.attempt_feedback_hi, *fb_args)
+    text_en = feedback.template_feedback_en(*fb_args)
     attempt.feedback_text, attempt.feedback_source = text, source
     session.add(attempt)
     session.commit()
 
     body = AssessResult(
         attempt_id=attempt.id,
+        language=language,
         transcript=transcript,
         word_results=result["word_results"],
         insertions=result["insertions"],
@@ -81,6 +83,7 @@ async def assess(
         band=result["band"],
         change_vs_last=change_vs_last,
         feedback_text_hi=text,
+        feedback_text_en=text_en,
         feedback_source=source,
     ).model_dump()
     # `heard` is omitted (not null) for skipped words; change_vs_last stays null on first attempt.

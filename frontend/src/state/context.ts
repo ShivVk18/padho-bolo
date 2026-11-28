@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { AssessResult, Child, ChildCreate, Passage } from "@contracts/types";
+import type { AssessResult, Child, ChildCreate, Passage, ReadingLanguage } from "@contracts/types";
 import type { HealthState } from "@/lib/api";
 import type { AppMode } from "@/lib/mode";
 import type { Prefs } from "@/lib/prefs";
@@ -19,6 +19,8 @@ export interface AppState {
   children: Child[] | null;
   child: Child | null;
   addChild: (c: ChildCreate) => Promise<Child>;
+  /** Switch the language the selected child reads (PATCH on server, Dexie locally). */
+  setReadingLanguage: (language: ReadingLanguage) => Promise<void>;
   passage: Passage | null;
   loadPassage: () => Promise<Passage | null>;
   /** starts assessment; Checking screen awaits `assessing` */

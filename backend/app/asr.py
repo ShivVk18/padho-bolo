@@ -81,8 +81,13 @@ def start_background_load() -> None:
     _thread.start()
 
 
-def transcribe(wav_path: str) -> list[dict]:
-    """Transcribe a 16 kHz mono WAV. Blocking — call via asyncio.to_thread / run_in_threadpool.
+SUPPORTED_LANGUAGES = ("hi", "en")
+
+
+def transcribe(wav_path: str, language: str = "hi") -> list[dict]:
+    """Transcribe a 16 kHz mono WAV in the passage's language ("hi" | "en").
+
+    Blocking — call via asyncio.to_thread / run_in_threadpool.
 
     Returns [{"word", "start", "end", "prob"}] in time order, words stripped.
     """
@@ -91,11 +96,13 @@ def transcribe(wav_path: str) -> list[dict]:
             raise AsrNotReady("Whisper failed to load")
         raise AsrNotReady("Whisper is still loading")
     model = _model
+    if language not in SUPPORTED_LANGUAGES:
+        language = "hi"
     # IMPORTANT: do NOT pass the passage text as initial_prompt or hotwords.
     # That biases Whisper toward the correct reading and inflates children's scores.
     segments, _info = model.transcribe(
         wav_path,
-        language="hi",
+        language=language,  # fixed per passage; never auto-detect (a child's accent must not switch languages)
         task="transcribe",
         word_timestamps=True,
         vad_filter=True,
@@ -115,7 +122,8 @@ def transcribe(wav_path: str) -> list[dict]:
                 "end": round(float(w.end), 3),
                 "prob": round(float(w.probability), 4) if w.probability is not None else None,
             })
-    _warn_if_not_devanagari(words)
+    if language == "hi":
+        _warn_if_not_devanagari(words)
     return words
 
 

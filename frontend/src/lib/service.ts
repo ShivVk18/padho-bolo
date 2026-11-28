@@ -1,12 +1,31 @@
 // One interface, three engines: server (FastAPI + Whisper), local (browser fallback), demo.
-import type { AssessResult, AttemptSummary, Child, ChildCreate, Passage, Progress } from "@contracts/types";
+import type {
+  AssessResult,
+  AttemptSummary,
+  Child,
+  ChildCreate,
+  ChildUpdate,
+  Passage,
+  Progress,
+  ReadingLanguage,
+} from "@contracts/types";
 import { api } from "./api";
 import { getDb } from "./db";
-import { feedbackHi, weeklySummary } from "./feedback";
+import { feedbackEn, feedbackHi, weeklySummary } from "./feedback";
 import { score } from "./scoring";
 import type { ListenResult } from "./webspeech";
 import { pickLocalPassage } from "@/data/passages";
-import { DEMO_CHILD, DEMO_PASSAGE, demoProgress, demoResult } from "@/data/demo";
+import { demoChild, demoPassage, demoProgress, demoResult } from "@/data/demo";
+
+/** The language the child reads (children created before v2 default to Hindi). */
+export function readingLangOf(child: Pick<Child, "reading_language"> | null | undefined): ReadingLanguage {
+  return child?.reading_language === "en" ? "en" : "hi";
+}
+
+/** Fills v2 fields an older (v1) server or local row may lack. */
+function withLang(c: Child): Child {
+  return { ...c, reading_language: readingLangOf(c) };
+}
 
 export interface AssessInput {
   child: Child;
@@ -19,6 +38,7 @@ export interface Backend {
   kind: "server" | "local" | "demo";
   listChildren(): Promise<Child[]>;
   createChild(c: ChildCreate): Promise<Child>;
+  updateChild(id: number, patch: ChildUpdate): Promise<Child>;
   deleteChild(id: number): Promise<void>;
   nextPassage(child: Child): Promise<Passage>;
   assess(input: AssessInput): Promise<AssessResult>;
@@ -27,17 +47,36 @@ export interface Backend {
 
 export const serverBackend: Backend = {
   kind: "server",
-  listChildren: () => api.listChildren(),
-  createChild: (c) => api.createChild(c),
+  listChildren: async () => (await api.listChildren()).map(withLang),
+  createChild: async (c) => withLang(await api.createChild(c)),
+  updateChild: async (id, patch) => withLang(await api.updateChild(id, patch)),
   deleteChild: async (id) => {
     await api.deleteChild(id);
   },
-  nextPassage: (child) => api.nextPassage(child.id),
-  assess: ({ child, passage, audio }) => {
-    if (!audio) return Promise.reject(new Error("audio_missing"));
-    return api.assess(audio, child.id, passage.id);
+  nextPassage: async (child) => {
+    const p = await api.nextPassage(child.id, readingLangOf(child));
+    return { ...p, language: p.language ?? readingLangOf(child) };
   },
-  progress: (child) => api.progress(child.id),
+  assess: async ({ child, passage, audio }) => {
+    if (!audio) throw new Error("audio_missing");
+    const r = await api.assess(audio, child.id, passage.id);
+    const language = r.language ?? passage.language ?? "hi";
+    return {
+      ...r,
+      language,
+      feedback_text_en:
+        r.feedback_text_en ?? feedbackEn({ name: child.name, result: r, changeVsLast: r.change_vs_last, readingLanguage: language }),
+    };
+  },
+  progress: async (child) => {
+    const language = readingLangOf(child);
+    const p = await api.progress(child.id, language);
+    return {
+      ...p,
+      language: p.language ?? language,
+      weekly_summary_en: p.weekly_summary_en ?? weeklySummary("en", child.name, p.attempts),
+    };
+  },
 };
 
 function dayKey(d: Date): string {
@@ -59,11 +98,26 @@ export function streakDays(isoDates: string[], today: Date = new Date()): number
 
 export const localBackend: Backend = {
   kind: "local",
-  listChildren: () => getDb().children.orderBy("id").toArray(),
+  listChildren: async () => (await getDb().children.orderBy("id").toArray()).map(withLang),
   createChild: async (c) => {
-    const child = { name: c.name.trim(), grade: c.grade, avatar: c.avatar, created_at: new Date().toISOString() };
+    const child = {
+      name: c.name.trim(),
+      grade: c.grade,
+      avatar: c.avatar,
+      reading_language: c.reading_language ?? "hi",
+      created_at: new Date().toISOString(),
+    };
     const id = await getDb().children.add(child as Child);
     return { ...child, id: id as number };
+  },
+  updateChild: async (id, patch) => {
+    const db = getDb();
+    const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as ChildUpdate;
+    if (clean.name) clean.name = clean.name.trim();
+    await db.children.update(id, clean);
+    const c = await db.children.get(id);
+    if (!c) throw new Error("child_not_found");
+    return withLang(c);
   },
   deleteChild: async (id) => {
     const db = getDb();
@@ -73,61 +127,85 @@ export const localBackend: Backend = {
     });
   },
   nextPassage: async (child) => {
-    const last = await getDb().attempts.where("child_id").equals(child.id).last();
-    return pickLocalPassage(child.grade, last?.passage_id ?? null);
+    const language = readingLangOf(child);
+    const mine = await getDb().attempts.where("child_id").equals(child.id).sortBy("started_at");
+    const last = mine.filter((a) => (a.language ?? "hi") === language).pop();
+    return pickLocalPassage(child.grade, last?.passage_id ?? null, Math.random, language);
   },
   assess: async ({ child, passage, listen }) => {
+    const language: ReadingLanguage = passage.language ?? readingLangOf(child);
     const words = listen?.words ?? [];
-    const s = score(passage.text, words, { grade: child.grade, durationOverrideSec: listen?.durationSec ?? 0 });
+    const s = score(passage.text, words, { grade: child.grade, durationOverrideSec: listen?.durationSec ?? 0, language });
     const db = getDb();
-    const prev = await db.attempts.where("child_id").equals(child.id).last();
+    const mine = await db.attempts.where("child_id").equals(child.id).sortBy("started_at");
+    const prev = mine.filter((a) => (a.language ?? "hi") === language).pop();
     const changeVsLast = prev ? s.cwpm - prev.result.cwpm : null;
+    const fb = { name: child.name, result: s, changeVsLast, readingLanguage: language };
     const result: Omit<AssessResult, "attempt_id"> = {
       ...s,
+      language,
       transcript: words.map((w) => w.word).join(" "),
       change_vs_last: changeVsLast,
-      feedback_text_hi: feedbackHi({ name: child.name, result: s, changeVsLast }),
+      feedback_text_hi: feedbackHi(fb),
+      feedback_text_en: feedbackEn(fb),
       feedback_source: "template",
     };
     const id = await db.attempts.add({
       child_id: child.id,
       passage_id: passage.id,
+      language,
       started_at: new Date().toISOString(),
       result,
     });
     return { ...result, attempt_id: id as number };
   },
   progress: async (child) => {
+    const language = readingLangOf(child);
     const all = await getDb().attempts.where("child_id").equals(child.id).sortBy("started_at");
-    const attempts: AttemptSummary[] = all.slice(-7).map((a) => ({
+    const inLang = all.filter((a) => (a.language ?? "hi") === language);
+    const attempts: AttemptSummary[] = inLang.slice(-7).map((a) => ({
       attempt_id: a.id!,
       started_at: a.started_at,
+      language,
       cwpm: a.result.cwpm,
       accuracy: a.result.accuracy,
       band: a.result.band,
     }));
     return {
+      language,
       attempts,
       weekly_summary_hi: weeklySummary("hi", child.name, attempts),
+      weekly_summary_en: weeklySummary("en", child.name, attempts),
+      // Streak counts practice in ANY language (contract).
       streak_days: streakDays(all.map((a) => a.started_at)),
-      best_cwpm: all.reduce((m, a) => Math.max(m, a.result.cwpm), 0),
+      best_cwpm: inLang.reduce((m, a) => Math.max(m, a.result.cwpm), 0),
     };
   },
 };
 
-let demoDone = false;
+const demoDone: Record<ReadingLanguage, boolean> = { hi: false, en: false };
+let demoLang: ReadingLanguage = "hi";
 export const demoBackend: Backend = {
   kind: "demo",
-  listChildren: async () => [DEMO_CHILD],
-  createChild: async () => DEMO_CHILD,
+  listChildren: async () => [demoChild(demoLang)],
+  createChild: async () => demoChild(demoLang),
+  updateChild: async (_id, patch) => {
+    if (patch.reading_language) demoLang = patch.reading_language;
+    return demoChild(demoLang);
+  },
   deleteChild: async () => {
-    demoDone = false;
+    demoDone.hi = false;
+    demoDone.en = false;
   },
-  nextPassage: async () => DEMO_PASSAGE,
-  assess: async () => {
+  nextPassage: async (child) => demoPassage(readingLangOf(child)),
+  assess: async ({ child }) => {
+    const language = readingLangOf(child);
     await new Promise((r) => setTimeout(r, 1800));
-    demoDone = true;
-    return demoResult();
+    demoDone[language] = true;
+    return demoResult(language);
   },
-  progress: async () => demoProgress(demoDone),
+  progress: async (child) => {
+    const language = readingLangOf(child);
+    return demoProgress(demoDone[language], language);
+  },
 };

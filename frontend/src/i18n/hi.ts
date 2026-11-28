@@ -81,8 +81,8 @@ export const hi = {
   chartLabel: "हर कहानी में शब्द प्रति मिनट",
   recordDay: "नया रिकॉर्ड",
 
-  settingsSpeak: "यहाँ आप भाषा, बोलने की रफ़्तार बदल सकते हैं, या सारा डेटा मिटा सकते हैं।",
-  language: "भाषा",
+  settingsSpeak: "यहाँ आप बच्चे के पढ़ने की भाषा, ऐप की भाषा और बोलने की रफ़्तार बदल सकते हैं, या सारा डेटा मिटा सकते हैं।",
+  language: "ऐप की भाषा",
   speechRate: "बोलने की रफ़्तार",
   slower: "धीमा",
   faster: "तेज़",
@@ -101,6 +101,18 @@ export const hi = {
   waitingBody: "आवाज़ पहचानने वाला मॉडल चालू हो रहा है। एक-दो मिनट लगेंगे।",
   waitingSpeak: "उल्लू दीदी तैयार हो रही हैं। एक-दो मिनट रुकिए, या फ़ोन पर ही जाँच कीजिए।",
   useBrowser: "फ़ोन पर ही जाँचें",
+
+  // Reading language (what the CHILD reads) — separate from the app language above.
+  setupLangQ: "बच्चा कौन सी भाषा पढ़ेगा?",
+  setupLangSpeak: "बच्चा कौन सी भाषा पढ़ना सीखेगा? हिंदी के लिए अ वाला बटन, अंग्रेज़ी के लिए A वाला बटन दबाइए। बाद में कभी भी बदल सकते हैं।",
+  readingLanguage: "पढ़ने की भाषा",
+  readingLangHint: "बाद में कभी भी बदल सकते हैं",
+  readLangName_hi: "हिंदी",
+  readLangName_en: "अंग्रेज़ी",
+  readLangSub_hi: "हिंदी की कहानियाँ",
+  readLangSub_en: "English stories",
+  switchedTo: "ठीक है, अब {lang} की कहानियाँ आएँगी।",
+  readingIn: "{lang} में पढ़ रहे हैं",
 } as const;
 
 export type MessageKey = keyof typeof hi;

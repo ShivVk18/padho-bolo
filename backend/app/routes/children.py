@@ -6,7 +6,7 @@ from sqlmodel import Session
 from app import db
 from app.routes.common import child_out, require_child
 from app.routes.errors import ApiError
-from app.schemas import ChildCreate, ChildOut, DeletedOut
+from app.schemas import ChildCreate, ChildOut, ChildUpdate, DeletedOut
 
 router = APIRouter(tags=["children"])
 
@@ -16,12 +16,28 @@ def create_child(body: ChildCreate, session: Session = Depends(db.get_session)) 
     name, avatar = body.name.strip(), body.avatar.strip()
     if not name or not avatar:
         raise ApiError("invalid_request", 422, message_en="name and avatar must not be blank.")
-    return child_out(db.create_child(session, name=name, grade=body.grade, avatar=avatar))
+    return child_out(db.create_child(session, name=name, grade=body.grade, avatar=avatar,
+                                     reading_language=body.reading_language))
 
 
 @router.get("/children", response_model=list[ChildOut])
 def list_children(session: Session = Depends(db.get_session)) -> list[dict]:
     return [child_out(c) for c in sorted(db.list_children(session), key=lambda c: c.id)]
+
+
+@router.patch("/children/{child_id}", response_model=ChildOut)
+def update_child(child_id: int, body: ChildUpdate, session: Session = Depends(db.get_session)) -> dict:
+    """Change name / grade / avatar / reading_language (e.g. switch the child to reading English)."""
+    fields = body.model_dump(exclude_none=True)
+    for key in ("name", "avatar"):
+        if key in fields:
+            fields[key] = fields[key].strip()
+            if not fields[key]:
+                raise ApiError("invalid_request", 422, message_en=f"{key} must not be blank.")
+    child = db.update_child(session, child_id, **fields)
+    if child is None:
+        raise ApiError("child_not_found")
+    return child_out(child)
 
 
 @router.delete("/children/{child_id}", response_model=DeletedOut)

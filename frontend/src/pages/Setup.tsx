@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import type { Grade } from "@contracts/types";
+import type { Grade, ReadingLanguage } from "@contracts/types";
 import { Avatar } from "@/components/avatars/Avatar";
 import { AVATAR_IDS } from "@/components/avatars/ids";
 import { Layout } from "@/components/Layout";
+import { ReadingLangCards } from "@/components/ReadingLang";
 import { NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
 import { Owl } from "@/components/decor";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
@@ -28,8 +29,9 @@ function Pencils({ n }: { n: number }) {
   );
 }
 
-const STEP_SPEECH = ["setupNameSpeak", "setupGradeSpeak", "setupAvatarSpeak"] as const;
-const STEP_Q = ["setupNameQ", "setupGradeQ", "setupAvatarQ"] as const;
+// One question per screen: name → class → reading language → avatar.
+const STEP_SPEECH = ["setupNameSpeak", "setupGradeSpeak", "setupLangSpeak", "setupAvatarSpeak"] as const;
+const STEP_Q = ["setupNameQ", "setupGradeQ", "setupLangQ", "setupAvatarQ"] as const;
 
 export default function Setup() {
   const { t } = useI18n();
@@ -39,6 +41,7 @@ export default function Setup() {
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [grade, setGrade] = useState<Grade | null>(null);
+  const [readingLang, setReadingLang] = useState<ReadingLanguage | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
 
@@ -50,7 +53,7 @@ export default function Setup() {
     setSaving(true);
     setError(false);
     try {
-      await addChild({ name: name.trim(), grade, avatar });
+      await addChild({ name: name.trim(), grade, avatar, reading_language: readingLang ?? "hi" });
       navigate("/", { replace: true });
     } catch {
       setError(true);
@@ -62,7 +65,7 @@ export default function Setup() {
     <Layout hideSettings>
       <div className="flex flex-1 flex-col gap-5">
         <div className="flex items-center gap-2" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
+          {STEP_Q.map((_, i) => (
             <span key={i} className={`h-3 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-soft"}`} />
           ))}
         </div>
@@ -130,6 +133,16 @@ export default function Setup() {
             )}
 
             {step === 2 && (
+              <ReadingLangCards
+                value={readingLang}
+                onChoose={(l) => {
+                  setReadingLang(l);
+                  setStep(3);
+                }}
+              />
+            )}
+
+            {step === 3 && (
               <div className="grid grid-cols-3 gap-3">
                 {AVATAR_IDS.map((id) => (
                   <button

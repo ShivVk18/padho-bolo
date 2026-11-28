@@ -40,7 +40,8 @@ export default function Result() {
         ? t("tryAgainSpeak")
         : lang === "hi"
           ? result.feedback_text_hi
-          : feedbackEn({ name: child.name, result, changeVsLast: result.change_vs_last });
+          : (result.feedback_text_en ??
+            feedbackEn({ name: child.name, result, changeVsLast: result.change_vs_last, readingLanguage: result.language }));
   useSpeakOnEnter(feedback);
 
   if (!result || !child) return <Navigate to="/" replace />;

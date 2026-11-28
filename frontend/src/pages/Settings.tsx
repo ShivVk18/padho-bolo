@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LangToggle } from "@/components/LangToggle";
 import { Layout } from "@/components/Layout";
+import { ReadingLangSwitch } from "@/components/ReadingLang";
 import { NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
@@ -9,7 +10,7 @@ import { useApp } from "@/state/context";
 
 export default function Settings() {
   const { t } = useI18n();
-  const { prefs, updatePrefs, deleteAll, demo, exitDemo, say, mode } = useApp();
+  const { prefs, updatePrefs, deleteAll, demo, exitDemo, say, mode, child } = useApp();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,6 +25,16 @@ export default function Settings() {
           <SpeakerButton text={spoken} />
         </div>
         <NoVoiceNote text={spoken} />
+
+        {child && (
+          <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+            <h2 className="font-heading text-xl font-semibold">
+              {t("readingLanguage")} <span className="font-normal text-muted">· {child.name}</span>
+            </h2>
+            <ReadingLangSwitch className="!bg-soft" />
+            <p className="text-sm text-muted">{t("readingLangHint")}</p>
+          </section>
+        )}
 
         <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
           <h2 className="font-heading text-xl font-semibold">{t("language")}</h2>

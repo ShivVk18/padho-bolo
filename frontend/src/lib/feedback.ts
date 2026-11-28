@@ -1,20 +1,23 @@
 // Template feedback (browser fallback + English speech). Warm, simple, never "fail".
 // Mirrors the backend Hindi template style. Numbers come from the deterministic scorer only.
-import type { AttemptSummary, ScoreResult } from "@contracts/types";
+import type { AttemptSummary, ReadingLanguage, ScoreResult } from "@contracts/types";
 
 export interface FeedbackInput {
   name: string;
   result: Pick<ScoreResult, "cwpm" | "correct" | "difficult_words">;
   changeVsLast: number | null;
+  /** Language of the story the child read (default "hi"). Mentioned when it differs from the spoken language. */
+  readingLanguage?: ReadingLanguage;
 }
 
 const quoteHi = (ws: string[]) => ws.map((w) => `'${w}'`).join(" और ");
 
-export function feedbackHi({ name, result, changeVsLast }: FeedbackInput): string {
+export function feedbackHi({ name, result, changeVsLast, readingLanguage = "hi" }: FeedbackInput): string {
   if (result.correct === 0) {
     return `आज ${name} की आवाज़ साफ़ सुनाई नहीं दी। कोई बात नहीं, चलिए फिर से कोशिश करते हैं।`;
   }
-  const parts = [`आज ${name} ने ${result.cwpm} शब्द प्रति मिनट सही पढ़े।`];
+  const where = readingLanguage === "en" ? "अंग्रेज़ी की कहानी में " : "";
+  const parts = [`आज ${name} ने ${where}${result.cwpm} शब्द प्रति मिनट सही पढ़े।`];
   if (changeVsLast === null) parts.push("यह पहली कहानी थी, शाबाश!");
   else if (changeVsLast > 0) parts.push(`कल से ${changeVsLast} ज़्यादा।`);
   else if (changeVsLast === 0) parts.push("पिछली बार जितना ही, बढ़िया।");
@@ -25,11 +28,12 @@ export function feedbackHi({ name, result, changeVsLast }: FeedbackInput): strin
   return parts.join(" ");
 }
 
-export function feedbackEn({ name, result, changeVsLast }: FeedbackInput): string {
+export function feedbackEn({ name, result, changeVsLast, readingLanguage = "hi" }: FeedbackInput): string {
   if (result.correct === 0) {
     return `We couldn't hear ${name} clearly today. That's okay, let's try again.`;
   }
-  const parts = [`Today ${name} read ${result.cwpm} words per minute correctly.`];
+  const where = readingLanguage === "hi" ? " in the Hindi story" : "";
+  const parts = [`Today ${name} read ${result.cwpm} words per minute correctly${where}.`];
   if (changeVsLast === null) parts.push("This was the first story — well done!");
   else if (changeVsLast > 0) parts.push(`That's ${changeVsLast} more than last time.`);
   else if (changeVsLast === 0) parts.push("Same as last time — nice and steady.");

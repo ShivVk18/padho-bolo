@@ -5,6 +5,7 @@ import type { AttemptSummary, Progress } from "@contracts/types";
 import { Avatar } from "@/components/avatars/Avatar";
 import { WavyUnderline } from "@/components/decor";
 import { Layout } from "@/components/Layout";
+import { ReadingLangSwitch } from "@/components/ReadingLang";
 import { Sparkline } from "@/components/Sparkline";
 import { MicIcon, NoVoiceNote, OwlSays, SpeakerButton } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
@@ -72,6 +73,11 @@ export default function Home() {
           </h1>
           <SpeakerButton text={spoken} />
         </div>
+
+        <section aria-label={t("readingLanguage")} className="flex flex-col gap-2">
+          <p className="px-2 font-heading text-base font-semibold text-muted">{t("readingLanguage")}</p>
+          <ReadingLangSwitch />
+        </section>
 
         <OwlSays mood="idle" size={110}>
           {t("homeBubble")}

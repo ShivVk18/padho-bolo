@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { AssessResult, Child, ChildCreate, Passage } from "@contracts/types";
+import type { AssessResult, Child, ChildCreate, Passage, ReadingLanguage } from "@contracts/types";
 import { pollHealth, type HealthState } from "@/lib/api";
 import { clearLocalData } from "@/lib/db";
 import { decideMode, isDemoUrl, storageScope } from "@/lib/mode";
@@ -112,6 +112,18 @@ export function AppProvider({
     [backend, scope, updatePrefs, setKids],
   );
 
+  const setReadingLanguage = useCallback(
+    async (language: ReadingLanguage) => {
+      if (!child || child.reading_language === language) return;
+      const updated = await backend.updateChild(child.id, { reading_language: language });
+      setKids((old) => old.map((k) => (k.id === updated.id ? updated : k)));
+      // The next story must come in the new language.
+      setPassage(null);
+      setResult(null);
+    },
+    [child, backend, setKids],
+  );
+
   const loadPassage = useCallback(async () => {
     if (!child) return null;
     const p = await backend.nextPassage(child);
@@ -176,6 +188,7 @@ export function AppProvider({
     children: kids,
     child,
     addChild,
+    setReadingLanguage,
     passage,
     loadPassage,
     startAssess,

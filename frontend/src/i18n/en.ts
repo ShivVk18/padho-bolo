@@ -82,8 +82,8 @@ export const en: Messages = {
   chartLabel: "Words per minute in each story",
   recordDay: "New record",
 
-  settingsSpeak: "Here you can change the language and speaking speed, or delete all data.",
-  language: "Language",
+  settingsSpeak: "Here you can change the language your child reads, the app language and speaking speed, or delete all data.",
+  language: "App language",
   speechRate: "Speaking speed",
   slower: "Slower",
   faster: "Faster",
@@ -102,4 +102,16 @@ export const en: Messages = {
   waitingBody: "The speech model is starting up. This takes a minute or two.",
   waitingSpeak: "Owl Didi is getting ready. Please wait a minute, or check on the phone instead.",
   useBrowser: "Check on the phone",
+
+  // Reading language (what the CHILD reads) — separate from the app language above.
+  setupLangQ: "Which language will your child read?",
+  setupLangSpeak: "Which language will your child learn to read? Press the अ button for Hindi or the A button for English. You can change this any time.",
+  readingLanguage: "Reading language",
+  readingLangHint: "You can change this any time",
+  readLangName_hi: "Hindi",
+  readLangName_en: "English",
+  readLangSub_hi: "हिंदी की कहानियाँ",
+  readLangSub_en: "English stories",
+  switchedTo: "Okay, {lang} stories from now on.",
+  readingIn: "Reading in {lang}",
 };

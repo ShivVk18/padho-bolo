@@ -88,7 +88,7 @@ def test_llm_unavailable_uses_template(monkeypatch):
     monkeypatch.setattr(settings, "LLM_ENABLED", False)
     text, source = feedback.attempt_feedback_hi(**ARGS)
     assert source == "template"
-    assert text.startswith("आज रिया ने 42 शब्द प्रति मिनट सही पढ़े।")
+    assert text.startswith("आज रिया ने हिंदी में 42 शब्द प्रति मिनट सही पढ़े।")
     assert "5 ज़्यादा" in text and "'बाज़ार' और 'खिड़की'" in text
 
 
@@ -208,7 +208,7 @@ def test_weekly_template_content(monkeypatch):
     monkeypatch.setattr(settings, "LLM_ENABLED", False)
     text, source = feedback.weekly_summary_hi("रिया", WEEK, 3, ["बाज़ार", "खिड़की"])
     assert source == "template"
-    for needle in ("3 दिन पढ़ाई", "38 शब्द प्रति मिनट", "सबसे अच्छा 45", "15 ज़्यादा", "'बाज़ार' और 'खिड़की'"):
+    for needle in ("3 दिन हिंदी पढ़ने का अभ्यास", "38 शब्द प्रति मिनट", "सबसे अच्छा 45", "15 ज़्यादा", "'बाज़ार' और 'खिड़की'"):
         assert needle in text
     assert feedback.is_valid_hindi(text, 38)
 
@@ -273,3 +273,45 @@ def test_asr_not_ready_raises():
     asr._reset_for_tests(status_value="loading")
     with pytest.raises(asr.AsrNotReady):
         asr.transcribe("x.wav")
+
+
+# ---- v2: reading language + English feedback --------------------------------
+
+
+def test_hindi_feedback_for_english_reader(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_ENABLED", False)
+    text, source = feedback.attempt_feedback_hi(**{**ARGS, "difficult_words": ["market", "kite"], "language": "en"})
+    assert source == "template"
+    assert text.startswith("आज रिया ने अंग्रेज़ी में 42 शब्द प्रति मिनट सही पढ़े।")
+    assert "'market' और 'kite'" in text
+    assert feedback.is_valid_hindi(text, 42)  # single English words in quotes stay valid Hindi feedback
+
+
+def test_english_feedback_templates():
+    t = feedback.template_feedback_en("Riya", 42, 5, ["market", "kite"], "yellow", 3, 20, language="en")
+    assert t.startswith("Today Riya read 42 English words correctly per minute.")
+    assert "5 more than last time" in t and "3 days of reading in a row" in t
+    assert "'market' and 'kite' were a little tricky" in t
+    assert feedback.template_feedback_en("Riya", 42, None, [], "green", 0, 20, language="hi").startswith(
+        "Today Riya read 42 Hindi words correctly per minute. This was the first reading")
+    assert "No word was difficult today." in feedback.template_feedback_en("Riya", 42, 0, [], "green", 0, 20)
+    assert "'kite' was a little tricky" in feedback.template_feedback_en("Riya", 42, -3, ["kite"], "red", 0, 20)
+    assert "A little less than last time" in feedback.template_feedback_en("Riya", 42, -3, ["kite"], "red", 0, 20)
+    zero = feedback.template_feedback_en("Riya", 0, None, [], "red", 0, 0)
+    assert "couldn't hear Riya clearly" in zero
+    assert feedback.template_feedback_en("", 30, None, [], "yellow").startswith("Today your child read 30")
+
+
+def test_english_weekly_summary():
+    assert "hasn't read in English yet this week" in feedback.weekly_summary_en("Riya", {}, 0, [], language="en")
+    text = feedback.weekly_summary_en("Riya", WEEK, 3, ["market", "kite"], language="en")
+    for needle in ("practised reading English on 3 days", "On average 38 words", "the best was 45",
+                   "15 more than at the start", "3 days of reading in a row", "Keep practising 'market' and 'kite'."):
+        assert needle in text, needle
+    assert text.isascii() or "—" in text
+
+
+def test_weekly_hindi_names_reading_language(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_ENABLED", False)
+    text, _ = feedback.weekly_summary_hi("रिया", WEEK, 3, ["kite"], language="en")
+    assert "3 दिन अंग्रेज़ी पढ़ने का अभ्यास" in text

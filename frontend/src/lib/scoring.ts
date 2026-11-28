@@ -1,12 +1,11 @@
-// Deterministic oral-reading-fluency scorer (contracts/scoring-spec.md v1).
+// Deterministic oral-reading-fluency scorer (contracts/scoring-spec.md v2: Hindi + English).
 // Mirrors backend/app/scoring.py exactly. No dependencies.
-import type { Band, LongPause, RecognisedWord, ScoreResult, WordResult, WordStatus } from "@contracts/types";
+import type { Band, LongPause, ReadingLanguage, RecognisedWord, ScoreResult, WordResult, WordStatus } from "@contracts/types";
 
-/** grade -> [yellowFrom, greenFrom] */
-export const BANDS: Readonly<Record<number, readonly [number, number]>> = {
-  1: [25, 45],
-  2: [25, 45],
-  3: [25, 45],
+/** language -> grade -> [yellowFrom, greenFrom] (spec §8). */
+export const BANDS: Readonly<Record<ReadingLanguage, Readonly<Record<number, readonly [number, number]>>>> = {
+  hi: { 1: [25, 45], 2: [25, 45], 3: [25, 45] },
+  en: { 1: [20, 40], 2: [30, 60], 3: [40, 80] },
 };
 
 const PAUSE_THRESHOLD_SEC = 3.0;
@@ -14,7 +13,11 @@ const MIN_EFFECTIVE_DURATION_SEC = 3.0;
 const LOW_PROB_THRESHOLD = 0.5;
 const MAX_DIFFICULT_WORDS = 5;
 
-const PUNCT_RE = /[।॥,.?!"';:\-–—()[\]“”‘’…]/g;
+/** Punctuation replaced by a space (spec §2). Apostrophes are NOT here: "can't" is one word. */
+const PUNCT_RE = /[।॥,.?!";:\-–—()[\]“”…]/g;
+/** Apostrophe characters: removed from comparison keys, trimmed from token edges. */
+const APOS_RE = /['’‘ʼ]/g;
+const EDGE_APOS_RE = /^['’‘ʼ]+|['’‘ʼ]+$/g;
 
 /** Normalise a token for comparison (spec §1). */
 export function normaliseWord(s: string): string {
@@ -23,14 +26,16 @@ export function normaliseWord(s: string): string {
     .replace(/़/g, "")
     .replace(/ँ/g, "ं")
     .replace(/[‌‍]/g, "")
+    .replace(APOS_RE, "")
     .toLowerCase();
 }
 
-/** Split text into word tokens, punctuation removed (spec §2). */
+/** Split text into word tokens, punctuation removed, edge apostrophes trimmed (spec §2). */
 export function tokenise(text: string): string[] {
   return text
     .replace(PUNCT_RE, " ")
     .split(/\s+/)
+    .map((t) => t.replace(EDGE_APOS_RE, ""))
     .filter((t) => t.length > 0);
 }
 
@@ -55,8 +60,9 @@ function charDistance(a: string, b: string): number {
   return prev[B.length];
 }
 
-export function bandFor(cwpm: number, grade = 2): Band {
-  const [lo, hi] = BANDS[grade] ?? BANDS[2];
+export function bandFor(cwpm: number, grade = 2, language: string = "hi"): Band {
+  const table = BANDS[language as ReadingLanguage] ?? BANDS.hi;
+  const [lo, hi] = table[grade] ?? table[2];
   if (cwpm < lo) return "red";
   if (cwpm < hi) return "yellow";
   return "green";
@@ -112,9 +118,10 @@ interface Rec {
 export function score(
   expectedText: string,
   recognised: RecognisedWord[],
-  opts: { grade?: number; durationOverrideSec?: number } = {},
+  opts: { grade?: number; durationOverrideSec?: number; language?: ReadingLanguage } = {},
 ): ScoreResult {
   const grade = opts.grade ?? 2;
+  const language = opts.language ?? "hi";
 
   const expDisplay: string[] = [];
   const expKeys: string[] = [];
@@ -223,6 +230,6 @@ export function score(
     duration_sec: roundHalfUp(durationRaw, 2),
     long_pauses: longPauses,
     difficult_words: difficult,
-    band: bandFor(cwpm, grade),
+    band: bandFor(cwpm, grade, language),
   };
 }

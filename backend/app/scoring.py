@@ -1,4 +1,4 @@
-"""Deterministic oral-reading-fluency scorer (contracts/scoring-spec.md v1).
+"""Deterministic oral-reading-fluency scorer (contracts/scoring-spec.md v2: Hindi + English).
 
 Pure functions, stdlib only. Mirrored exactly by frontend/src/lib/scoring.ts.
 An LLM never computes or alters anything here.
@@ -12,15 +12,21 @@ from typing import Any, Literal, Optional, TypedDict
 
 __all__ = ["BANDS", "normalise_word", "tokenise", "score", "band_for"]
 
-# grade -> (yellow_from, green_from)
-BANDS: dict[int, tuple[int, int]] = {1: (25, 45), 2: (25, 45), 3: (25, 45)}
+# language -> grade -> (yellow_from, green_from). One table per language (spec §8).
+# English thresholds are conservative starting points for Indian ESL learners (configuration).
+BANDS: dict[str, dict[int, tuple[int, int]]] = {
+    "hi": {1: (25, 45), 2: (25, 45), 3: (25, 45)},
+    "en": {1: (20, 40), 2: (30, 60), 3: (40, 80)},
+}
 
 PAUSE_THRESHOLD_SEC = 3.0
 MIN_EFFECTIVE_DURATION_SEC = 3.0
 LOW_PROB_THRESHOLD = 0.5
 MAX_DIFFICULT_WORDS = 5
 
-_PUNCTUATION = "।॥,.?!\"';:-–—()[]“”‘’…"
+# Apostrophes are NOT punctuation: "can't" stays one word (spec §2).
+_PUNCTUATION = "।॥,.?!\";:-–—()[]“”…"
+_APOSTROPHES = "'\u2019\u2018\u02bc"
 _PUNCT_RE = re.compile("[" + re.escape(_PUNCTUATION) + "]")
 
 _Op = Literal["diag", "skip", "ins"]
@@ -40,12 +46,22 @@ def normalise_word(s: str) -> str:
     s = s.replace("़", "")
     s = s.replace("ँ", "ं")
     s = s.replace("‍", "").replace("‌", "")
+    for a in _APOSTROPHES:
+        s = s.replace(a, "")
     return s.lower()
 
 
 def tokenise(text: str) -> list[str]:
-    """Split text into word tokens, punctuation removed (spec §2)."""
-    return [t for t in _PUNCT_RE.sub(" ", text).split() if t]
+    """Split text into word tokens, punctuation removed (spec §2).
+
+    Edge apostrophes (quote marks) are stripped; inner ones are kept for display.
+    """
+    out: list[str] = []
+    for t in _PUNCT_RE.sub(" ", text).split():
+        t = t.strip(_APOSTROPHES)
+        if t:
+            out.append(t)
+    return out
 
 
 def _round_half_up(x: float, decimals: int) -> float:
@@ -65,8 +81,9 @@ def _char_distance(a: str, b: str) -> int:
     return prev[len(b)]
 
 
-def band_for(cwpm: int, grade: int = 2) -> str:
-    lo, hi = BANDS.get(grade, BANDS[2])
+def band_for(cwpm: int, grade: int = 2, language: str = "hi") -> str:
+    table = BANDS.get(language, BANDS["hi"])
+    lo, hi = table.get(grade, table[2])
     if cwpm < lo:
         return "red"
     if cwpm < hi:
@@ -112,6 +129,7 @@ def score(
     recognised: list[dict[str, Any]],
     grade: int = 2,
     duration_override_sec: Optional[float] = None,
+    language: str = "hi",
 ) -> dict[str, Any]:
     """Score a reading attempt. Returns a dict matching ScoreResult."""
     # Expected words
@@ -128,6 +146,8 @@ def score(
     for item in recognised:
         prob = item.get("prob")
         for tok in tokenise(str(item.get("word", ""))):
+            if not normalise_word(tok):
+                continue
             recs.append(
                 {
                     "heard": tok,
@@ -215,5 +235,5 @@ def score(
         "duration_sec": _round_half_up(duration_raw, 2),
         "long_pauses": long_pauses,
         "difficult_words": difficult,
-        "band": band_for(cwpm, grade),
+        "band": band_for(cwpm, grade, language),
     }

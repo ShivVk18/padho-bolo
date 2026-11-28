@@ -22,12 +22,14 @@ def child_out(child) -> dict:
         "name": child.name,
         "grade": int(child.grade),
         "avatar": child.avatar,
+        "reading_language": getattr(child, "reading_language", None) or "hi",
         "created_at": iso_z(child.created_at),
     }
 
 
 def passage_out(p) -> dict:
-    return {"id": p.id, "grade": int(p.grade), "text": p.text, "source": p.source}
+    return {"id": p.id, "grade": int(p.grade), "language": getattr(p, "language", None) or "hi",
+            "text": p.text, "source": p.source}
 
 
 def require_child(session, child_id: int):

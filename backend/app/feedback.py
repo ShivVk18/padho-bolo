@@ -179,6 +179,19 @@ _SYSTEM = (
 # Attempt feedback
 # ---------------------------------------------------------------------------
 
+# Reading-language names as spoken to the parent.
+LANG_NAME_HI = {"hi": "हिंदी", "en": "अंग्रेज़ी"}
+LANG_NAME_EN = {"hi": "Hindi", "en": "English"}
+
+
+def _lang_hi(language: str) -> str:
+    return LANG_NAME_HI.get(language, LANG_NAME_HI["hi"])
+
+
+def _lang_en(language: str) -> str:
+    return LANG_NAME_EN.get(language, LANG_NAME_EN["hi"])
+
+
 def _quote_words(words: list[str]) -> str:
     return " और ".join(f"'{w}'" for w in words)
 
@@ -204,12 +217,12 @@ def _change_sentence(change_vs_last: int | None) -> str:
 
 def template_feedback(name: str, cwpm: int, change_vs_last: int | None,
                       difficult_words: list[str], band: str, streak_days: int = 0,
-                      correct: int | None = None) -> str:
+                      correct: int | None = None, language: str = "hi") -> str:
     name = (name or "").strip() or "बच्चे"
     if cwpm <= 0 or correct == 0:
         return (f"आज {name} की आवाज़ ठीक से सुनाई नहीं दी। कोई बात नहीं! "
                 f"चलिए, एक बार फिर से ज़ोर से पढ़ते हैं।")
-    parts = [f"आज {name} ने {cwpm} शब्द प्रति मिनट सही पढ़े।", _change_sentence(change_vs_last)]
+    parts = [f"आज {name} ने {_lang_hi(language)} में {cwpm} शब्द प्रति मिनट सही पढ़े।", _change_sentence(change_vs_last)]
     if band == "green":
         parts.append("बहुत बढ़िया, पढ़ाई बहुत अच्छी चल रही है!")
     if streak_days >= 3:
@@ -219,7 +232,7 @@ def template_feedback(name: str, cwpm: int, change_vs_last: int | None,
 
 
 def _attempt_prompt(name: str, cwpm: int, change_vs_last: int | None, difficult_words: list[str],
-                    band: str, streak_days: int) -> str:
+                    band: str, streak_days: int, language: str = "hi") -> str:
     if change_vs_last is None:
         change = "This is the child's first reading (no previous score)."
     elif change_vs_last > 0:
@@ -234,6 +247,7 @@ def _attempt_prompt(name: str, cwpm: int, change_vs_last: int | None, difficult_
     return (
         "Write feedback for the parent about today's reading.\n"
         f"- Child's name: {name}\n"
+        f"- The child read a story in: {_lang_en(language)} (say '{_lang_hi(language)} में')\n"
         f"- Correct words per minute (CWPM) today: {cwpm}\n"
         f"- Change vs last time: {change}\n"
         f"- Words the child found difficult: {words}\n"
@@ -243,7 +257,8 @@ def _attempt_prompt(name: str, cwpm: int, change_vs_last: int | None, difficult_
         "- 2 or 3 short, warm sentences in very simple Hindi, Devanagari script only, no English.\n"
         "- At most 40 words.\n"
         f"- You MUST say the number {cwpm} exactly, as 'शब्द प्रति मिनट'.\n"
-        "- Mention up to 2 difficult words in quotes and say we will practise them tomorrow.\n"
+        "- Mention up to 2 difficult words in quotes exactly as written (even if they are English words) "
+        "and say we will practise them tomorrow.\n"
         "- Encouraging, never shaming. Do not invent any other numbers.\n"
         "- Output only the message, nothing else."
     )
@@ -251,18 +266,66 @@ def _attempt_prompt(name: str, cwpm: int, change_vs_last: int | None, difficult_
 
 def attempt_feedback_hi(name: str, cwpm: int, change_vs_last: int | None,
                         difficult_words: list[str], band: str, streak_days: int = 0,
-                        correct: int | None = None) -> tuple[str, str]:
-    """Return (text, "llm"|"template") feedback for one reading attempt."""
+                        correct: int | None = None, language: str = "hi") -> tuple[str, str]:
+    """Return (Hindi text, "llm"|"template") feedback for one reading attempt.
+
+    ``language`` is the READING language (what the child read); the feedback itself is Hindi.
+    """
     difficult_words = list(difficult_words or [])
     if cwpm > 0 and correct != 0:
         try:
             text = _llm_or_none(
-                _attempt_prompt(name, cwpm, change_vs_last, difficult_words, band, streak_days), cwpm)
+                _attempt_prompt(name, cwpm, change_vs_last, difficult_words, band, streak_days, language), cwpm)
         except Exception:  # noqa: BLE001
             text = None
         if text:
             return text, "llm"
-    return template_feedback(name, cwpm, change_vs_last, difficult_words, band, streak_days, correct), "template"
+    return (template_feedback(name, cwpm, change_vs_last, difficult_words, band, streak_days, correct, language),
+            "template")
+
+
+# ---------------------------------------------------------------------------
+# English feedback (deterministic templates; for parents using the English app)
+# ---------------------------------------------------------------------------
+
+def _quote_words_en(words: list[str]) -> str:
+    return " and ".join(f"'{w}'" for w in words)
+
+
+def _difficult_sentence_en(words: list[str]) -> str:
+    words = [w for w in words if w][:2]
+    if not words:
+        return "No word was difficult today."
+    if len(words) == 1:
+        return f"{_quote_words_en(words)} was a little tricky. We'll read it again tomorrow."
+    return f"{_quote_words_en(words)} were a little tricky. We'll read them again tomorrow."
+
+
+def _change_sentence_en(change_vs_last: int | None) -> str:
+    if change_vs_last is None:
+        return "This was the first reading — a great start!"
+    if change_vs_last > 0:
+        return f"That's {change_vs_last} more than last time, well done!"
+    if change_vs_last == 0:
+        return "The same as last time — good effort!"
+    return "A little less than last time, and that's okay. Reading every day will help."
+
+
+def template_feedback_en(name: str, cwpm: int, change_vs_last: int | None,
+                         difficult_words: list[str], band: str, streak_days: int = 0,
+                         correct: int | None = None, language: str = "hi") -> str:
+    """English feedback for one attempt. ``language`` = what the child read."""
+    name = (name or "").strip() or "your child"
+    if cwpm <= 0 or correct == 0:
+        return f"Today we couldn't hear {name} clearly. That's okay! Let's read aloud once more."
+    parts = [f"Today {name} read {cwpm} {_lang_en(language)} words correctly per minute.",
+             _change_sentence_en(change_vs_last)]
+    if band == "green":
+        parts.append("Excellent — reading is going really well!")
+    if streak_days >= 3:
+        parts.append(f"{streak_days} days of reading in a row!")
+    parts.append(_difficult_sentence_en(list(difficult_words or [])))
+    return " ".join(parts)
 
 
 # ---------------------------------------------------------------------------
@@ -277,7 +340,7 @@ def _int(stats: dict, key: str) -> int:
 
 
 def template_weekly(name: str, weekly_stats: dict, streak_days: int,
-                    top_difficult_words: Iterable[str]) -> str:
+                    top_difficult_words: Iterable[str], language: str = "hi") -> str:
     name = (name or "").strip() or "बच्चे"
     count = _int(weekly_stats, "count")
     if count == 0:
@@ -290,7 +353,7 @@ def template_weekly(name: str, weekly_stats: dict, streak_days: int,
                 f"चलिए, रोज़ थोड़ा-थोड़ा ज़ोर से पढ़ते हैं।")
     first, last = _int(weekly_stats, "first_cwpm"), _int(weekly_stats, "last_cwpm")
     parts = [
-        f"इस हफ़्ते {name} ने {days} दिन पढ़ाई की।",
+        f"इस हफ़्ते {name} ने {days} दिन {_lang_hi(language)} पढ़ने का अभ्यास किया।",
         f"औसतन {avg} शब्द प्रति मिनट सही पढ़े, सबसे अच्छा {best} रहा।",
     ]
     if count >= 2 and last > first:
@@ -309,10 +372,12 @@ def template_weekly(name: str, weekly_stats: dict, streak_days: int,
     return " ".join(parts)
 
 
-def _weekly_prompt(name: str, weekly_stats: dict, streak_days: int, words: list[str]) -> str:
+def _weekly_prompt(name: str, weekly_stats: dict, streak_days: int, words: list[str],
+                   language: str = "hi") -> str:
     return (
         "Write a short weekly summary for the parent about their child's reading this week.\n"
         f"- Child's name: {name}\n"
+        f"- Reading language: {_lang_en(language)} (say '{_lang_hi(language)}')\n"
         f"- Readings this week: {_int(weekly_stats, 'count')}\n"
         f"- Days practised this week: {_int(weekly_stats, 'days_practised')}\n"
         f"- Average correct words per minute: {_int(weekly_stats, 'avg_cwpm')}\n"
@@ -331,14 +396,47 @@ def _weekly_prompt(name: str, weekly_stats: dict, streak_days: int, words: list[
 
 
 def weekly_summary_hi(name: str, weekly_stats: dict, streak_days: int,
-                      top_difficult_words: Iterable[str]) -> tuple[str, str]:
+                      top_difficult_words: Iterable[str], language: str = "hi") -> tuple[str, str]:
     words = [w for w in (top_difficult_words or []) if w][:3]
     if _int(weekly_stats or {}, "count") > 0 and _int(weekly_stats, "best_cwpm") > 0:
         try:
-            text = _llm_or_none(_weekly_prompt(name, weekly_stats, streak_days, words),
+            text = _llm_or_none(_weekly_prompt(name, weekly_stats, streak_days, words, language),
                                 _int(weekly_stats, "avg_cwpm"))
         except Exception:  # noqa: BLE001
             text = None
         if text:
             return text, "llm"
-    return template_weekly(name, weekly_stats or {}, streak_days, words), "template"
+    return template_weekly(name, weekly_stats or {}, streak_days, words, language), "template"
+
+
+def weekly_summary_en(name: str, weekly_stats: dict, streak_days: int,
+                      top_difficult_words: Iterable[str], language: str = "hi") -> str:
+    """Deterministic English weekly summary. ``language`` = the reading language summarised."""
+    name = (name or "").strip() or "Your child"
+    stats = weekly_stats or {}
+    count = _int(stats, "count")
+    lang = _lang_en(language)
+    if count == 0:
+        return f"{name} hasn't read in {lang} yet this week. Let's begin with a short story today!"
+    days = max(_int(stats, "days_practised"), 1)
+    day_word = "day" if days == 1 else "days"
+    avg, best = _int(stats, "avg_cwpm"), _int(stats, "best_cwpm")
+    if best <= 0:
+        return (f"This week {name} tried reading {lang} on {days} {day_word}, well done! "
+                f"Let's read aloud a little every day.")
+    first, last = _int(stats, "first_cwpm"), _int(stats, "last_cwpm")
+    parts = [
+        f"This week {name} practised reading {lang} on {days} {day_word}.",
+        f"On average {avg} words correctly per minute; the best was {best}.",
+    ]
+    if count >= 2 and last > first:
+        parts.append(f"That's {last - first} more than at the start of the week, well done!")
+    elif count >= 2 and last == first:
+        parts.append("The speed stayed steady — good effort!")
+    elif count >= 2:
+        parts.append("That's okay — a little reading every day will build speed.")
+    if streak_days >= 2:
+        parts.append(f"{streak_days} days of reading in a row!")
+    words = [w for w in (top_difficult_words or []) if w][:2]
+    parts.append(f"Keep practising {_quote_words_en(words)}." if words else "Keep reading every day.")
+    return " ".join(parts)
