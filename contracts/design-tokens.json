@@ -1,0 +1,46 @@
+{
+  "color": {
+    "cream": "#FBF6EF",
+    "card": "#FFFFFF",
+    "soft": "#F7EFE4",
+    "primary": "#F59E0B",
+    "primaryHover": "#D97706",
+    "onPrimary": "#1F1300",
+    "periwinkle": "#8E9BFF",
+    "pink": "#F4A7C0",
+    "sunshine": "#FAD565",
+    "ink": "#1E1B2E",
+    "muted": "#6B6880",
+    "footer": "#1E1B2E"
+  },
+  "status": {
+    "correct": { "color": "#22C55E", "icon": "✓", "decoration": "none" },
+    "wrong": { "color": "#EF4444", "icon": "✗", "decoration": "dotted-underline" },
+    "skipped": { "color": "#9CA3AF", "icon": "—", "decoration": "line-through" },
+    "check": { "color": "#F59E0B", "icon": "?", "decoration": "wavy-underline" }
+  },
+  "band": {
+    "red": "#FDE2E2",
+    "yellow": "#FEF3C7",
+    "green": "#DCFCE7"
+  },
+  "bandStrong": {
+    "red": "#EF4444",
+    "yellow": "#F59E0B",
+    "green": "#22C55E"
+  },
+  "radius": { "card": "24px", "pill": "9999px" },
+  "shadow": { "card": "0 8px 24px rgba(30,27,46,0.08)" },
+  "font": {
+    "heading": "\"Baloo 2\", \"Noto Sans Devanagari\", system-ui, sans-serif",
+    "reading": "\"Noto Sans Devanagari\", \"Baloo 2\", system-ui, sans-serif"
+  },
+  "size": {
+    "spacingUnit": "8px",
+    "touchMin": "64px",
+    "mainAction": "120px",
+    "readingFont": "30px",
+    "readingLineHeight": 1.9
+  },
+  "motion": { "gentleMs": 300, "pulseMs": 2000 }
+}

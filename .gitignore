@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dev-dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/data/
+data/
+*.db
+.DS_Store
+coverage/

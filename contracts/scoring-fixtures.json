@@ -1,0 +1,1550 @@
+{
+  "spec_version": 1,
+  "cases": [
+    {
+      "name": "perfect_read",
+      "note": "6 words in 2.9s -> clamped to 3s -> 120 cwpm",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बाज़ार",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "गया",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "आम",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "खरीदे",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 120,
+        "accuracy": 1.0,
+        "duration_sec": 2.9,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "perfect_read_slow_yellow",
+      "note": "18 words over 34.4s -> 31 cwpm",
+      "expected_text": "मेरी गाय का नाम गौरी है। वह रोज़ दूध देती है। गौरी को हरी घास बहुत पसंद है।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "मेरी",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "गाय",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "का",
+          "start": 4.0,
+          "end": 4.4,
+          "prob": 0.9
+        },
+        {
+          "word": "नाम",
+          "start": 6.0,
+          "end": 6.4,
+          "prob": 0.9
+        },
+        {
+          "word": "गौरी",
+          "start": 8.0,
+          "end": 8.4,
+          "prob": 0.9
+        },
+        {
+          "word": "है",
+          "start": 10.0,
+          "end": 10.4,
+          "prob": 0.9
+        },
+        {
+          "word": "वह",
+          "start": 12.0,
+          "end": 12.4,
+          "prob": 0.9
+        },
+        {
+          "word": "रोज़",
+          "start": 14.0,
+          "end": 14.4,
+          "prob": 0.9
+        },
+        {
+          "word": "दूध",
+          "start": 16.0,
+          "end": 16.4,
+          "prob": 0.9
+        },
+        {
+          "word": "देती",
+          "start": 18.0,
+          "end": 18.4,
+          "prob": 0.9
+        },
+        {
+          "word": "है",
+          "start": 20.0,
+          "end": 20.4,
+          "prob": 0.9
+        },
+        {
+          "word": "गौरी",
+          "start": 22.0,
+          "end": 22.4,
+          "prob": 0.9
+        },
+        {
+          "word": "को",
+          "start": 24.0,
+          "end": 24.4,
+          "prob": 0.9
+        },
+        {
+          "word": "हरी",
+          "start": 26.0,
+          "end": 26.4,
+          "prob": 0.9
+        },
+        {
+          "word": "घास",
+          "start": 28.0,
+          "end": 28.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बहुत",
+          "start": 30.0,
+          "end": 30.4,
+          "prob": 0.9
+        },
+        {
+          "word": "पसंद",
+          "start": 32.0,
+          "end": 32.4,
+          "prob": 0.9
+        },
+        {
+          "word": "है",
+          "start": 34.0,
+          "end": 34.4,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "मेरी",
+            "status": "correct",
+            "heard": "मेरी"
+          },
+          {
+            "word": "गाय",
+            "status": "correct",
+            "heard": "गाय"
+          },
+          {
+            "word": "का",
+            "status": "correct",
+            "heard": "का"
+          },
+          {
+            "word": "नाम",
+            "status": "correct",
+            "heard": "नाम"
+          },
+          {
+            "word": "गौरी",
+            "status": "correct",
+            "heard": "गौरी"
+          },
+          {
+            "word": "है",
+            "status": "correct",
+            "heard": "है"
+          },
+          {
+            "word": "वह",
+            "status": "correct",
+            "heard": "वह"
+          },
+          {
+            "word": "रोज़",
+            "status": "correct",
+            "heard": "रोज़"
+          },
+          {
+            "word": "दूध",
+            "status": "correct",
+            "heard": "दूध"
+          },
+          {
+            "word": "देती",
+            "status": "correct",
+            "heard": "देती"
+          },
+          {
+            "word": "है",
+            "status": "correct",
+            "heard": "है"
+          },
+          {
+            "word": "गौरी",
+            "status": "correct",
+            "heard": "गौरी"
+          },
+          {
+            "word": "को",
+            "status": "correct",
+            "heard": "को"
+          },
+          {
+            "word": "हरी",
+            "status": "correct",
+            "heard": "हरी"
+          },
+          {
+            "word": "घास",
+            "status": "correct",
+            "heard": "घास"
+          },
+          {
+            "word": "बहुत",
+            "status": "correct",
+            "heard": "बहुत"
+          },
+          {
+            "word": "पसंद",
+            "status": "correct",
+            "heard": "पसंद"
+          },
+          {
+            "word": "है",
+            "status": "correct",
+            "heard": "है"
+          }
+        ],
+        "insertions": 0,
+        "correct": 18,
+        "total": 18,
+        "cwpm": 31,
+        "accuracy": 1.0,
+        "duration_sec": 34.4,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "yellow"
+      }
+    },
+    {
+      "name": "one_skipped_word",
+      "note": "",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बाज़ार",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "आम",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "खरीदे",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "skipped"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 5,
+        "total": 6,
+        "cwpm": 100,
+        "accuracy": 0.833,
+        "duration_sec": 2.4,
+        "long_pauses": [],
+        "difficult_words": [
+          "गया"
+        ],
+        "band": "green"
+      }
+    },
+    {
+      "name": "one_wrong_word",
+      "note": "",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बाज़ार",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "गया",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "केला",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "खरीदे",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "wrong",
+            "heard": "केला"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 5,
+        "total": 6,
+        "cwpm": 100,
+        "accuracy": 0.833,
+        "duration_sec": 2.9,
+        "long_pauses": [],
+        "difficult_words": [
+          "आम"
+        ],
+        "band": "green"
+      }
+    },
+    {
+      "name": "nukta_variant_correct",
+      "note": "बाजार (no nukta) == बाज़ार",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बाजार",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "गया",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "आम",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "खरीदे",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाजार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 120,
+        "accuracy": 1.0,
+        "duration_sec": 2.9,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "nukta_precomposed_vs_combining",
+      "note": "recognised uses precomposed U+095E/U+095B; expected uses combining nukta",
+      "expected_text": "फ़ोन पर ज़रा बात करो",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "फ़ोन",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "पर",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "ज़रा",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बात",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "करो",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "फ़ोन",
+            "status": "correct",
+            "heard": "फ़ोन"
+          },
+          {
+            "word": "पर",
+            "status": "correct",
+            "heard": "पर"
+          },
+          {
+            "word": "ज़रा",
+            "status": "correct",
+            "heard": "ज़रा"
+          },
+          {
+            "word": "बात",
+            "status": "correct",
+            "heard": "बात"
+          },
+          {
+            "word": "करो",
+            "status": "correct",
+            "heard": "करो"
+          }
+        ],
+        "insertions": 0,
+        "correct": 5,
+        "total": 5,
+        "cwpm": 100,
+        "accuracy": 1.0,
+        "duration_sec": 2.4,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "chandrabindu_equals_anusvara",
+      "note": "",
+      "expected_text": "माँ ने चाँद देखा",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "मां",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "ने",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "चांद",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "देखा",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "माँ",
+            "status": "correct",
+            "heard": "मां"
+          },
+          {
+            "word": "ने",
+            "status": "correct",
+            "heard": "ने"
+          },
+          {
+            "word": "चाँद",
+            "status": "correct",
+            "heard": "चांद"
+          },
+          {
+            "word": "देखा",
+            "status": "correct",
+            "heard": "देखा"
+          }
+        ],
+        "insertions": 0,
+        "correct": 4,
+        "total": 4,
+        "cwpm": 80,
+        "accuracy": 1.0,
+        "duration_sec": 1.9,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "insertions",
+      "note": "",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "राम",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "बाज़ार",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "गया",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "अरे",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        },
+        {
+          "word": "आम",
+          "start": 3.0,
+          "end": 3.4,
+          "prob": 0.9
+        },
+        {
+          "word": "खरीदे",
+          "start": 3.5,
+          "end": 3.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 2,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 92,
+        "accuracy": 1.0,
+        "duration_sec": 3.9,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "near_miss_check",
+      "note": "खिडकि vs खिड़की: nukta removed then 1 char diff -> check",
+      "expected_text": "बच्चे खिड़की से बाहर देखते हैं",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "बच्चे",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "खिडकि",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "से",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बाहर",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "देखते",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "हैं",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "बच्चे",
+            "status": "correct",
+            "heard": "बच्चे"
+          },
+          {
+            "word": "खिड़की",
+            "status": "check",
+            "heard": "खिडकि"
+          },
+          {
+            "word": "से",
+            "status": "correct",
+            "heard": "से"
+          },
+          {
+            "word": "बाहर",
+            "status": "correct",
+            "heard": "बाहर"
+          },
+          {
+            "word": "देखते",
+            "status": "correct",
+            "heard": "देखते"
+          },
+          {
+            "word": "हैं",
+            "status": "correct",
+            "heard": "हैं"
+          }
+        ],
+        "insertions": 0,
+        "correct": 5,
+        "total": 6,
+        "cwpm": 100,
+        "accuracy": 0.833,
+        "duration_sec": 2.9,
+        "long_pauses": [],
+        "difficult_words": [
+          "खिड़की"
+        ],
+        "band": "green"
+      }
+    },
+    {
+      "name": "near_miss_short_word_is_wrong",
+      "note": "expected key length 2 (<3) so a 1-char diff stays wrong",
+      "expected_text": "वह घर गया",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "वह",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "घड़",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "गया",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "वह",
+            "status": "correct",
+            "heard": "वह"
+          },
+          {
+            "word": "घर",
+            "status": "wrong",
+            "heard": "घड़"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          }
+        ],
+        "insertions": 0,
+        "correct": 2,
+        "total": 3,
+        "cwpm": 40,
+        "accuracy": 0.667,
+        "duration_sec": 1.4,
+        "long_pauses": [],
+        "difficult_words": [
+          "घर"
+        ],
+        "band": "yellow"
+      }
+    },
+    {
+      "name": "low_probability_check",
+      "note": "",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बाज़ार",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.3
+        },
+        {
+          "word": "गया",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "आम",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "खरीदे",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "check",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 5,
+        "total": 6,
+        "cwpm": 100,
+        "accuracy": 0.833,
+        "duration_sec": 2.9,
+        "long_pauses": [],
+        "difficult_words": [
+          "बाज़ार"
+        ],
+        "band": "green"
+      }
+    },
+    {
+      "name": "long_pause",
+      "note": "4.2s gap before उसने",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बाज़ार",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "गया",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने",
+          "start": 5.6,
+          "end": 6.0,
+          "prob": 0.9
+        },
+        {
+          "word": "आम",
+          "start": 6.1,
+          "end": 6.5,
+          "prob": 0.9
+        },
+        {
+          "word": "खरीदे",
+          "start": 6.6,
+          "end": 7.0,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 51,
+        "accuracy": 1.0,
+        "duration_sec": 7.0,
+        "long_pauses": [
+          {
+            "before_word": "उसने",
+            "gap_sec": 4.2
+          }
+        ],
+        "difficult_words": [
+          "उसने"
+        ],
+        "band": "green"
+      }
+    },
+    {
+      "name": "empty_transcript",
+      "note": "",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "skipped"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "skipped"
+          },
+          {
+            "word": "गया",
+            "status": "skipped"
+          },
+          {
+            "word": "उसने",
+            "status": "skipped"
+          },
+          {
+            "word": "आम",
+            "status": "skipped"
+          },
+          {
+            "word": "खरीदे",
+            "status": "skipped"
+          }
+        ],
+        "insertions": 0,
+        "correct": 0,
+        "total": 6,
+        "cwpm": 0,
+        "accuracy": 0.0,
+        "duration_sec": 0.0,
+        "long_pauses": [],
+        "difficult_words": [
+          "राम",
+          "बाज़ार",
+          "गया",
+          "उसने",
+          "आम"
+        ],
+        "band": "red"
+      }
+    },
+    {
+      "name": "very_short_duration",
+      "note": "0.6s -> treated as 3s for cwpm; duration_sec stays 0.6",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0.0,
+          "end": 0.3,
+          "prob": 0.9
+        },
+        {
+          "word": "बाज़ार",
+          "start": 0.3,
+          "end": 0.6,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "skipped"
+          },
+          {
+            "word": "उसने",
+            "status": "skipped"
+          },
+          {
+            "word": "आम",
+            "status": "skipped"
+          },
+          {
+            "word": "खरीदे",
+            "status": "skipped"
+          }
+        ],
+        "insertions": 0,
+        "correct": 2,
+        "total": 6,
+        "cwpm": 40,
+        "accuracy": 0.333,
+        "duration_sec": 0.6,
+        "long_pauses": [],
+        "difficult_words": [
+          "गया",
+          "उसने",
+          "आम",
+          "खरीदे"
+        ],
+        "band": "yellow"
+      }
+    },
+    {
+      "name": "punctuation_and_whitespace",
+      "note": "",
+      "expected_text": "  राम,  बाज़ार   गया!! “उसने” आम—खरीदे॥ ",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम।",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": " बाज़ार",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "गया,",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "आम",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "खरीदे।",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 120,
+        "accuracy": 1.0,
+        "duration_sec": 2.9,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "multiword_recognised_item",
+      "note": "items containing several words are split and share timestamps",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": " राम बाज़ार",
+          "start": 0.0,
+          "end": 1.0,
+          "prob": 0.8
+        },
+        {
+          "word": "गया",
+          "start": 1.1,
+          "end": 1.5,
+          "prob": 0.9
+        },
+        {
+          "word": "उसने आम खरीदे",
+          "start": 1.6,
+          "end": 3.6,
+          "prob": 0.85
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 100,
+        "accuracy": 1.0,
+        "duration_sec": 3.6,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "duration_override_client",
+      "note": "Web Speech fallback: prob null, explicit duration",
+      "expected_text": "राम बाज़ार गया। उसने आम खरीदे।",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "राम",
+          "start": 0,
+          "end": 0,
+          "prob": null
+        },
+        {
+          "word": "बाज़ार",
+          "start": 0,
+          "end": 0,
+          "prob": null
+        },
+        {
+          "word": "गया",
+          "start": 0,
+          "end": 0,
+          "prob": null
+        },
+        {
+          "word": "उसने",
+          "start": 0,
+          "end": 0,
+          "prob": null
+        },
+        {
+          "word": "आम",
+          "start": 0,
+          "end": 0,
+          "prob": null
+        },
+        {
+          "word": "खरीदे",
+          "start": 0,
+          "end": 0,
+          "prob": null
+        }
+      ],
+      "duration_override_sec": 12.0,
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "राम",
+            "status": "correct",
+            "heard": "राम"
+          },
+          {
+            "word": "बाज़ार",
+            "status": "correct",
+            "heard": "बाज़ार"
+          },
+          {
+            "word": "गया",
+            "status": "correct",
+            "heard": "गया"
+          },
+          {
+            "word": "उसने",
+            "status": "correct",
+            "heard": "उसने"
+          },
+          {
+            "word": "आम",
+            "status": "correct",
+            "heard": "आम"
+          },
+          {
+            "word": "खरीदे",
+            "status": "correct",
+            "heard": "खरीदे"
+          }
+        ],
+        "insertions": 0,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 30,
+        "accuracy": 1.0,
+        "duration_sec": 12.0,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "yellow"
+      }
+    },
+    {
+      "name": "grade1_band_red",
+      "note": "skipped पानी + long pause before पी",
+      "expected_text": "मीना पानी पी",
+      "grade": 1,
+      "recognised_words": [
+        {
+          "word": "मीना",
+          "start": 0.0,
+          "end": 0.5,
+          "prob": 0.9
+        },
+        {
+          "word": "पी",
+          "start": 10.0,
+          "end": 10.5,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "मीना",
+            "status": "correct",
+            "heard": "मीना"
+          },
+          {
+            "word": "पानी",
+            "status": "skipped"
+          },
+          {
+            "word": "पी",
+            "status": "correct",
+            "heard": "पी"
+          }
+        ],
+        "insertions": 0,
+        "correct": 2,
+        "total": 3,
+        "cwpm": 11,
+        "accuracy": 0.667,
+        "duration_sec": 10.5,
+        "long_pauses": [
+          {
+            "before_word": "पी",
+            "gap_sec": 9.5
+          }
+        ],
+        "difficult_words": [
+          "पानी",
+          "पी"
+        ],
+        "band": "red"
+      }
+    }
+  ]
+}

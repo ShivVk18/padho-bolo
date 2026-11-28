@@ -1,0 +1,126 @@
+# Padho Bolo — Scoring Specification (v1)
+
+Owned by LEAD. Python (`backend/app/scoring.py`) and TypeScript
+(`frontend/src/lib/scoring.ts`) implementations MUST produce identical output for
+every case in `scoring-fixtures.json`. Scores are deterministic code only — an LLM
+never computes or alters any number here.
+
+## Function signature
+
+```
+score(expected_text: str, recognised: list[RecognisedWord], grade: int = 2,
+      duration_override_sec: float | None = None) -> ScoreResult
+
+RecognisedWord = { word: str, start: float, end: float, prob: float | null }
+```
+
+Python: `score(expected_text, recognised, grade=2, duration_override_sec=None)`
+returning a `dict` (or dataclass with `.to_dict()`) whose keys match the fixture.
+TypeScript: `score(expectedText, recognised, { grade?, durationOverrideSec? })`
+returning an object with the **same snake_case keys** as the fixture.
+
+`ScoreResult` keys: `word_results, insertions, correct, total, cwpm, accuracy,
+duration_sec, long_pauses, difficult_words, band`.
+
+## 1. Normalisation  `normalise_word(s) -> str`
+
+Applied to every token for *comparison only* (display text keeps the original form).
+
+1. Unicode NFC.
+2. Remove nukta U+093C (this makes ज़=ज, फ़=फ, ड़=ड, ढ़=ढ, क़=क, ख़=ख, ग़=ग — NFC
+   decomposes the precomposed nukta letters U+0958–U+095F, so removing U+093C covers both forms).
+3. Replace chandrabindu U+0901 with anusvara U+0902.
+4. Remove ZWJ U+200D and ZWNJ U+200C.
+5. Lowercase (affects Latin only).
+
+## 2. Tokenisation  `tokenise(text) -> list[str]`
+
+1. Replace every punctuation char with a space. Punctuation set:
+   `। ॥ , . ? ! " ' ; : - – — ( ) [ ] “ ” ‘ ’ …`
+2. Split on any whitespace (collapse runs).
+3. Drop empty tokens.
+
+Expected words: `tokenise(expected_text)`; for each token, `display` = the token
+itself (original spelling, punctuation already removed) and `key` = `normalise_word(token)`.
+Drop tokens whose key is empty.
+
+Recognised words: for each input item, `tokenise(item.word)`; if it yields several
+tokens, each becomes its own recognised word sharing the item's start/end/prob; if it
+yields none, the item is dropped. `heard` = the token (punctuation removed, not
+nukta-normalised). Order is preserved.
+
+## 3. Alignment
+
+Word-level Levenshtein between expected keys `E[0..n)` and recognised keys `R[0..m)`.
+Costs: match (keys equal) 0, substitution 1, deletion (expected word skipped) 1,
+insertion (extra recognised word) 1.
+
+`D[i][0] = i`, `D[0][j] = j`,
+`D[i][j] = min(D[i-1][j-1] + (E[i-1]==R[j-1] ? 0 : 1), D[i-1][j] + 1, D[i][j-1] + 1)`.
+
+**Backtrace (deterministic tie-break)** from `(n, m)` while `i > 0 or j > 0`:
+1. if `i>0 && j>0 && D[i][j] == D[i-1][j-1] + cost(i,j)` → diagonal (match or substitution), `i--, j--`
+2. else if `i>0 && D[i][j] == D[i-1][j] + 1` → expected word `i-1` **skipped**, `i--`
+3. else → recognised word `j-1` is an **insertion**, `j--`
+
+Each expected word gets exactly one status; `insertions` = number of insertion steps.
+
+## 4. Word statuses
+
+For each expected word in passage order:
+- diagonal + keys equal → `correct`, `heard` = recognised token
+- diagonal + keys differ → `wrong`, `heard` = recognised token — **unless** rule 4a
+- skipped → `skipped`, no `heard` field
+
+4a. Near miss: substitution where the character-level Levenshtein distance between
+the two *keys* (counted in Unicode code points) is ≤ 1 AND the expected key has
+≥ 3 code points → `check` (keeps `heard`).
+
+4b. Low confidence: a `correct` word whose recognised `prob` is not null and `< 0.5`
+→ `check`. (Web Speech fallback supplies `prob: null`, so the rule is skipped there.)
+
+`word_results` item: `{ word: display, status, heard? }`. `heard` is omitted
+(not null) for skipped words.
+
+`correct` = count of status `correct`. `total` = number of expected words.
+
+## 5. Duration
+
+- If `duration_override_sec` is given (client fallback: first recognition result →
+  last final result via `performance.now()`), use it.
+- Else if there are recognised words: `last.end - first.start` (recognised order,
+  after tokenisation).
+- Else `0`.
+
+`duration_sec` in the output = that raw value rounded to 2 decimals.
+For CWPM the effective duration is `max(duration_sec_raw, 3.0)`.
+
+## 6. CWPM and accuracy
+
+- `cwpm = floor(correct / (effective_duration / 60) + 0.5)` (half-up; do NOT use
+  Python's banker's `round`).
+- `accuracy = correct / total` rounded to 3 decimals (half-up: `floor(x*1000+0.5)/1000`);
+  `0` when `total == 0`.
+
+## 7. Long pauses
+
+For consecutive recognised words `j, j+1` (recognised order): `gap = R[j+1].start - R[j].end`.
+If `gap > 3.0`, record `{ before_word, gap_sec }` where `gap_sec` = gap rounded to 2
+decimals and `before_word` is the display word of:
+- the expected word aligned (diagonal) to recognised word `j+1`, or
+- if `j+1` is an insertion, the first expected word that comes after it in the
+  alignment (i.e. the next expected word aligned or skipped later in passage order).
+If no such expected word exists, the pause is not recorded.
+
+## 8. Bands
+
+Per-grade thresholds in one constants table (default identical for all grades):
+`BANDS = { 1: (25, 45), 2: (25, 45), 3: (25, 45) }` meaning
+`red` if cwpm < 25, `yellow` if 25 ≤ cwpm < 45, `green` if cwpm ≥ 45.
+Unknown grade → use grade 2.
+
+## 9. Difficult words
+
+Walk expected words in passage order; include the display word if its status is
+`wrong`, `check` or `skipped`, OR it is the `before_word` of a long pause.
+Deduplicate by display word (keep first occurrence), cap at 5.
