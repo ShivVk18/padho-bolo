@@ -1,0 +1,228 @@
+// Deterministic oral-reading-fluency scorer (contracts/scoring-spec.md v1).
+// Mirrors backend/app/scoring.py exactly. No dependencies.
+import type { Band, LongPause, RecognisedWord, ScoreResult, WordResult, WordStatus } from "@contracts/types";
+
+/** grade -> [yellowFrom, greenFrom] */
+export const BANDS: Readonly<Record<number, readonly [number, number]>> = {
+  1: [25, 45],
+  2: [25, 45],
+  3: [25, 45],
+};
+
+const PAUSE_THRESHOLD_SEC = 3.0;
+const MIN_EFFECTIVE_DURATION_SEC = 3.0;
+const LOW_PROB_THRESHOLD = 0.5;
+const MAX_DIFFICULT_WORDS = 5;
+
+const PUNCT_RE = /[।॥,.?!"';:\-–—()[\]“”‘’…]/g;
+
+/** Normalise a token for comparison (spec §1). */
+export function normaliseWord(s: string): string {
+  return s
+    .normalize("NFC")
+    .replace(/़/g, "")
+    .replace(/ँ/g, "ं")
+    .replace(/[‌‍]/g, "")
+    .toLowerCase();
+}
+
+/** Split text into word tokens, punctuation removed (spec §2). */
+export function tokenise(text: string): string[] {
+  return text
+    .replace(PUNCT_RE, " ")
+    .split(/\s+/)
+    .filter((t) => t.length > 0);
+}
+
+function roundHalfUp(x: number, decimals: number): number {
+  const f = 10 ** decimals;
+  return Math.floor(x * f + 0.5) / f;
+}
+
+/** Levenshtein distance in Unicode code points. */
+function charDistance(a: string, b: string): number {
+  const A = Array.from(a);
+  const B = Array.from(b);
+  let prev = Array.from({ length: B.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= A.length; i++) {
+    const cur = [i, ...new Array<number>(B.length).fill(0)];
+    for (let j = 1; j <= B.length; j++) {
+      const cost = A[i - 1] === B[j - 1] ? 0 : 1;
+      cur[j] = Math.min(prev[j - 1] + cost, prev[j] + 1, cur[j - 1] + 1);
+    }
+    prev = cur;
+  }
+  return prev[B.length];
+}
+
+export function bandFor(cwpm: number, grade = 2): Band {
+  const [lo, hi] = BANDS[grade] ?? BANDS[2];
+  if (cwpm < lo) return "red";
+  if (cwpm < hi) return "yellow";
+  return "green";
+}
+
+type Op = { op: "diag" | "skip" | "ins"; i: number; j: number };
+
+/** Word-level Levenshtein alignment; ops in forward order (spec §3). */
+function align(e: string[], r: string[]): Op[] {
+  const n = e.length;
+  const m = r.length;
+  const d: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = 0; i <= n; i++) d[i][0] = i;
+  for (let j = 0; j <= m; j++) d[0][j] = j;
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const cost = e[i - 1] === r[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j - 1] + cost, d[i - 1][j] + 1, d[i][j - 1] + 1);
+    }
+  }
+  const ops: Op[] = [];
+  let i = n;
+  let j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0) {
+      const cost = e[i - 1] === r[j - 1] ? 0 : 1;
+      if (d[i][j] === d[i - 1][j - 1] + cost) {
+        ops.push({ op: "diag", i: i - 1, j: j - 1 });
+        i--;
+        j--;
+        continue;
+      }
+    }
+    if (i > 0 && d[i][j] === d[i - 1][j] + 1) {
+      ops.push({ op: "skip", i: i - 1, j: -1 });
+      i--;
+    } else {
+      ops.push({ op: "ins", i: -1, j: j - 1 });
+      j--;
+    }
+  }
+  return ops.reverse();
+}
+
+interface Rec {
+  heard: string;
+  key: string;
+  start: number;
+  end: number;
+  prob: number | null;
+}
+
+export function score(
+  expectedText: string,
+  recognised: RecognisedWord[],
+  opts: { grade?: number; durationOverrideSec?: number } = {},
+): ScoreResult {
+  const grade = opts.grade ?? 2;
+
+  const expDisplay: string[] = [];
+  const expKeys: string[] = [];
+  for (const tok of tokenise(expectedText)) {
+    const key = normaliseWord(tok);
+    if (key) {
+      expDisplay.push(tok);
+      expKeys.push(key);
+    }
+  }
+
+  const recs: Rec[] = [];
+  for (const item of recognised) {
+    for (const tok of tokenise(String(item.word ?? ""))) {
+      recs.push({
+        heard: tok,
+        key: normaliseWord(tok),
+        start: Number(item.start ?? 0),
+        end: Number(item.end ?? 0),
+        prob: item.prob == null ? null : Number(item.prob),
+      });
+    }
+  }
+
+  const ops = align(
+    expKeys,
+    recs.map((r) => r.key),
+  );
+
+  const wordResults: WordResult[] = new Array<WordResult>(expDisplay.length);
+  const recToExp: (number | null)[] = new Array<number | null>(recs.length).fill(null);
+  let insertions = 0;
+  ops.forEach(({ op, i, j }, pos) => {
+    if (op === "diag") {
+      const rc = recs[j];
+      const ek = expKeys[i];
+      let status: WordStatus;
+      if (ek === rc.key) {
+        status = rc.prob !== null && rc.prob < LOW_PROB_THRESHOLD ? "check" : "correct";
+      } else if (Array.from(ek).length >= 3 && charDistance(ek, rc.key) <= 1) {
+        status = "check";
+      } else {
+        status = "wrong";
+      }
+      wordResults[i] = { word: expDisplay[i], status, heard: rc.heard };
+      recToExp[j] = i;
+    } else if (op === "skip") {
+      wordResults[i] = { word: expDisplay[i], status: "skipped" };
+    } else {
+      insertions++;
+      let nxt: number | null = null;
+      for (let p = pos + 1; p < ops.length; p++) {
+        if (ops[p].op !== "ins") {
+          nxt = ops[p].i;
+          break;
+        }
+      }
+      recToExp[j] = nxt;
+    }
+  });
+
+  const correct = wordResults.filter((w) => w.status === "correct").length;
+  const total = expDisplay.length;
+
+  let durationRaw: number;
+  if (opts.durationOverrideSec !== undefined && opts.durationOverrideSec !== null) {
+    durationRaw = Number(opts.durationOverrideSec);
+  } else if (recs.length > 0) {
+    durationRaw = recs[recs.length - 1].end - recs[0].start;
+  } else {
+    durationRaw = 0;
+  }
+  const effective = Math.max(durationRaw, MIN_EFFECTIVE_DURATION_SEC);
+  const cwpm = Math.floor(correct / (effective / 60) + 0.5);
+  const accuracy = total ? roundHalfUp(correct / total, 3) : 0;
+
+  const longPauses: LongPause[] = [];
+  const pauseWords = new Set<string>();
+  for (let j = 0; j < recs.length - 1; j++) {
+    const gap = recs[j + 1].start - recs[j].end;
+    if (gap > PAUSE_THRESHOLD_SEC) {
+      const ei = recToExp[j + 1];
+      if (ei === null) continue;
+      longPauses.push({ before_word: expDisplay[ei], gap_sec: roundHalfUp(gap, 2) });
+      pauseWords.add(expDisplay[ei]);
+    }
+  }
+
+  const difficult: string[] = [];
+  for (const w of wordResults) {
+    if (w.status !== "correct" || pauseWords.has(w.word)) {
+      if (!difficult.includes(w.word)) {
+        difficult.push(w.word);
+        if (difficult.length >= MAX_DIFFICULT_WORDS) break;
+      }
+    }
+  }
+
+  return {
+    word_results: wordResults,
+    insertions,
+    correct,
+    total,
+    cwpm,
+    accuracy,
+    duration_sec: roundHalfUp(durationRaw, 2),
+    long_pauses: longPauses,
+    difficult_words: difficult,
+    band: bandFor(cwpm, grade),
+  };
+}
