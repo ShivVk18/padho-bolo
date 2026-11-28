@@ -1,0 +1,97 @@
+import { pickVoice, Speaker } from "./tts";
+
+class FakeUtterance {
+  text: string;
+  lang = "";
+  rate = 1;
+  voice: unknown = null;
+  onend: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
+const voice = (name: string, lang: string) => ({ name, lang }) as SpeechSynthesisVoice;
+const VOICES = [voice("English US", "en-US"), voice("Lekha", "hi-IN"), voice("Google हिन्दी", "hi-IN"), voice("Rishi", "en-IN")];
+
+function installSynth() {
+  const spoken: FakeUtterance[] = [];
+  const synth = {
+    getVoices: () => VOICES,
+    speak: vi.fn((u: FakeUtterance) => spoken.push(u)),
+    cancel: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  };
+  Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
+  vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+  return { synth, spoken };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe("pickVoice", () => {
+  it("prefers Google हिन्दी for Hindi and en-IN for English", () => {
+    expect(pickVoice(VOICES, "hi")?.name).toBe("Google हिन्दी");
+    expect(pickVoice(VOICES, "en")?.name).toBe("Rishi");
+    expect(pickVoice([voice("English US", "en-US")], "hi")).toBeNull();
+  });
+});
+
+describe("Speaker queue", () => {
+  let env: ReturnType<typeof installSynth>;
+  beforeEach(() => {
+    env = installSynth();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (window as { speechSynthesis?: unknown }).speechSynthesis;
+  });
+
+  it("enqueue plays utterances in order and resolves each when spoken", async () => {
+    const s = new Speaker();
+    s.rate = 0.8;
+    const done: string[] = [];
+    const a = s.enqueue("पहला").then(() => done.push("a"));
+    const b = s.enqueue("दूसरा").then(() => done.push("b"));
+    await flush();
+    expect(env.spoken.map((u) => u.text)).toEqual(["पहला"]);
+    expect(env.spoken[0].lang).toBe("hi-IN");
+    expect(env.spoken[0].rate).toBe(0.8);
+    expect((env.spoken[0].voice as SpeechSynthesisVoice).name).toBe("Google हिन्दी");
+    env.spoken[0].onend?.();
+    await a;
+    await flush();
+    expect(env.spoken.map((u) => u.text)).toEqual(["पहला", "दूसरा"]);
+    env.spoken[1].onend?.();
+    await b;
+    expect(done).toEqual(["a", "b"]);
+    expect(s.speaking).toBe(false);
+  });
+
+  it("speak() cancels what is playing and queued, resolving their promises", async () => {
+    const s = new Speaker();
+    const first = s.enqueue("one", "en");
+    const second = s.enqueue("two", "en");
+    await flush();
+    const third = s.speak("three", "en");
+    await expect(first).resolves.toBeUndefined();
+    await expect(second).resolves.toBeUndefined();
+    expect(env.synth.cancel).toHaveBeenCalled();
+    await flush();
+    expect(env.spoken.map((u) => u.text)).toEqual(["one", "three"]);
+    expect(env.spoken[1].lang).toBe("en-IN");
+    env.spoken[1].onend?.();
+    await expect(third).resolves.toBeUndefined();
+  });
+
+  it("hasHindiVoice reflects installed voices", async () => {
+    expect(await new Speaker().hasHindiVoice()).toBe(true);
+  });
+
+  it("resolves immediately when speech synthesis is unavailable", async () => {
+    delete (window as { speechSynthesis?: unknown }).speechSynthesis;
+    await expect(new Speaker().speak("नमस्ते")).resolves.toBeUndefined();
+  });
+});

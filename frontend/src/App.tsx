@@ -1,122 +1,77 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { isDemoUrl } from "@/lib/mode";
+import { AppProvider } from "@/state/AppProvider";
+import { useApp } from "@/state/context";
+import Checking from "@/pages/Checking";
+import Consent from "@/pages/Consent";
+import Home from "@/pages/Home";
+import Read from "@/pages/Read";
+import Result from "@/pages/Result";
+import Settings from "@/pages/Settings";
+import Setup from "@/pages/Setup";
+import Waiting, { Splash } from "@/pages/Waiting";
 
-function App() {
-  const [count, setCount] = useState(0)
+const Landing = lazy(() => import("./pages/landing/Landing"));
+const ProgressPage = lazy(() => import("./pages/ProgressPage"));
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+/** Enters demo mode when `?demo=1` appears in the URL during navigation. */
+function DemoWatcher() {
+  const { search } = useLocation();
+  const { demo, enterDemo } = useApp();
+  useEffect(() => {
+    if (!demo && isDemoUrl(search)) enterDemo();
+  }, [search, demo, enterDemo]);
+  return null;
 }
 
-export default App
+/** Consent → setup → app. Waits for the engine to be known. */
+function Gate({ children, needChild = true }: { children: ReactNode; needChild?: boolean }) {
+  const { mode, prefs, demo, children: kids, child } = useApp();
+  if (mode === "checking") return <Splash />;
+  if (mode === "waiting") return <Waiting />;
+  if (!demo && !prefs.consent) return <Navigate to="/consent" replace />;
+  if (!needChild) return <>{children}</>;
+  if (kids === null) return <Splash />;
+  if (!child) return <Navigate to="/setup" replace />;
+  return <>{children}</>;
+}
+
+export function AppRoutes() {
+  return (
+    <>
+      <DemoWatcher />
+      <Routes>
+        <Route
+          path="/about"
+          element={
+            <Suspense fallback={<Splash />}>
+              <Landing />
+            </Suspense>
+          }
+        />
+        <Route path="/consent" element={<Consent />} />
+        <Route path="/setup" element={<Gate needChild={false}><Setup /></Gate>} />
+        <Route path="/" element={<Gate><Home /></Gate>} />
+        <Route path="/read" element={<Gate><Read /></Gate>} />
+        <Route path="/checking" element={<Gate><Checking /></Gate>} />
+        <Route path="/result" element={<Gate><Result /></Gate>} />
+        <Route path="/progress" element={<Gate><Suspense fallback={<Splash />}><ProgressPage /></Suspense></Gate>} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <BrowserRouter basename={basename}>
+        <AppRoutes />
+      </BrowserRouter>
+    </AppProvider>
+  );
+}
