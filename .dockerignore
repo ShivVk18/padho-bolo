@@ -2,7 +2,9 @@
 **/.venv
 **/dist
 **/dev-dist
-**/data
+data
+backend/data
+frontend/public/images
 **/__pycache__
 **/*.pyc
 **/.pytest_cache
