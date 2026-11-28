@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import { isDemoUrl } from "@/lib/mode";
 import { AppProvider } from "@/state/AppProvider";
 import { useApp } from "@/state/context";
@@ -39,10 +40,31 @@ function Gate({ children, needChild = true }: { children: ReactNode; needChild?:
   return <>{children}</>;
 }
 
+/**
+ * Gentle cross-fade whenever the screen changes. Opacity only: a transform here would
+ * become the containing block for the screens' position:fixed elements (bottom
+ * buttons, confetti) and make them jump during the transition.
+ */
+function ScreenFade({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      key={pathname}
+      initial={reduce ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 export function AppRoutes() {
   return (
     <>
       <DemoWatcher />
+      <ScreenFade>
       <Routes>
         <Route
           path="/about"
@@ -62,6 +84,7 @@ export function AppRoutes() {
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ScreenFade>
     </>
   );
 }

@@ -48,13 +48,13 @@ export function PhotoCard({
 }: PhotoCardProps) {
   const [failed, setFailed] = useState(false);
   return (
-    <figure className={`relative m-0 ${className}`}>
+    <figure className={`group relative m-0 ${className}`}>
       <div
         aria-hidden="true"
-        className="absolute inset-0 rounded-[32px]"
-        style={{ background: TONE_BG[tone], transform: `rotate(${tilt}deg) scale(1.03)` }}
+        className="absolute inset-0 scale-[1.03] rounded-[32px] transition-[rotate,scale] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] [rotate:var(--tilt)] group-hover:scale-[1.05] group-hover:[rotate:calc(var(--tilt)*1.8)]"
+        style={{ background: TONE_BG[tone], ["--tilt" as string]: `${tilt}deg` }}
       />
-      <div className="relative overflow-hidden rounded-[28px] border-[6px] border-white bg-[#F7EFE4] shadow-[0_8px_24px_rgba(30,27,46,0.12)]">
+      <div className="relative overflow-hidden rounded-[28px] border-[6px] border-white bg-[#F7EFE4] shadow-[0_8px_24px_rgba(30,27,46,0.12)] transition-shadow duration-700 group-hover:shadow-[0_24px_48px_-16px_rgba(30,27,46,0.3)]">
         {failed && fallback ? (
           fallback
         ) : (
@@ -67,7 +67,7 @@ export function PhotoCard({
             decoding="async"
             {...(priority ? { fetchPriority: "high" as const } : {})}
             onError={() => setFailed(true)}
-            className={`block h-auto w-full object-cover ${imgClassName}`}
+            className={`block h-auto w-full object-cover transition-transform duration-[1400ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04] ${imgClassName}`}
           />
         )}
       </div>

@@ -43,5 +43,16 @@ describe("Landing page", () => {
     }
     expect(screen.getByText(/Images are AI-generated and illustrative\./)).toBeInTheDocument();
   });
+
+  test("top marquee ribbon loops seamlessly without duplicating content for screen readers", () => {
+    render(<Landing />);
+    const ribbon = screen.getByRole("region", { name: "Padho Bolo highlights" });
+    const lists = ribbon.querySelectorAll("ul");
+    expect(lists).toHaveLength(2);
+    expect(lists[0]).not.toHaveAttribute("aria-hidden");
+    expect(lists[1]).toHaveAttribute("aria-hidden", "true");
+    expect(within(ribbon).getAllByText("Built for parents who can't read")).toHaveLength(2);
+    expect(screen.getByRole("region", { name: "Words children practise" })).toBeInTheDocument();
+  });
 });
 

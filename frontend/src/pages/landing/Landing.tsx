@@ -3,6 +3,10 @@ import tokens from "@contracts/design-tokens.json";
 import { Blob, Doodle, FloatingBadge, Owl, WavyUnderline } from "@/components/decor";
 import { ChildReading, HeroMotherChild } from "@/assets/illustrations";
 import { PhotoCard } from "./PhotoCard";
+import { Marquee, ZigZagEdge } from "./Marquee";
+import { CountUp, Parallax, Reveal, ScrollProgress, Stagger, StaggerItem, WordsRise } from "./motion";
+import { EASE, useScrolled } from "./motionUtils";
+import { motion, useReducedMotion } from "framer-motion";
 
 const GITHUB_URL = "https://github.com/ShivVk18/padho-bolo";
 const DEMO_URL = `${import.meta.env.BASE_URL}?demo=1`;
@@ -17,10 +21,15 @@ const focusRing =
 const focusRingDark =
   "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[#FAD565]";
 
-const primaryBtn = `inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#F59E0B] px-6 py-3 text-base font-bold text-[#1F1300] shadow-[0_8px_24px_rgba(30,27,46,0.12)] transition-colors hover:bg-[#D97706] ${focusRing}`;
-const secondaryBtn = `inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border-2 border-[#1E1B2E] bg-white px-6 py-3 text-base font-bold text-[#1E1B2E] transition-colors hover:bg-[#F7EFE4] ${focusRing}`;
-const darkBtn = `inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#1E1B2E] px-6 py-3 text-base font-bold text-white transition-colors hover:bg-[#35304D] ${focusRing}`;
-const card = "rounded-[24px] bg-white p-6 shadow-[0_8px_24px_rgba(30,27,46,0.08)]";
+const btnMotion =
+  "transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]";
+const primaryBtn = `group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[#F59E0B] px-7 py-3 text-base font-bold text-[#1F1300] shadow-[0_10px_30px_-8px_rgba(217,119,6,0.55)] hover:bg-[#D97706] hover:shadow-[0_16px_36px_-10px_rgba(217,119,6,0.7)] ${btnMotion} ${focusRing}`;
+const secondaryBtn = `group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-[#1E1B2E]/15 bg-white/70 px-7 py-3 text-base font-bold text-[#1E1B2E] backdrop-blur hover:border-[#1E1B2E]/40 hover:bg-white ${btnMotion} ${focusRing}`;
+const darkBtn = `group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[#1E1B2E] px-7 py-3 text-base font-bold text-white shadow-[0_12px_30px_-10px_rgba(30,27,46,0.6)] hover:bg-[#35304D] ${btnMotion} ${focusRing}`;
+const card =
+  "rounded-[24px] border border-[#1E1B2E]/[0.06] bg-white p-6 shadow-[0_1px_2px_rgba(30,27,46,0.04),0_8px_24px_rgba(30,27,46,0.06)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-[0_2px_4px_rgba(30,27,46,0.04),0_22px_44px_-12px_rgba(30,27,46,0.16)]";
+const h2Class = "text-balance text-[2rem] font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-[2.75rem]";
+const leadClass = "text-pretty text-lg leading-relaxed text-[#4A4760]";
 
 function Icon({ children, bg }: { children: ReactNode; bg: string }) {
   return (
@@ -136,41 +145,111 @@ const navLinks = [
   { href: "#privacy", label: "Privacy" },
 ];
 
+
+const ribbonTop = [
+  "पढ़ो बोलो — the child reads, the phone speaks",
+  "Built for parents who can't read",
+  "बच्चे की आवाज़ कभी सहेजी नहीं जाती",
+  "100% open-source models",
+  "Class 1–3 Hindi",
+  "No API keys · runs on your own server",
+  "हर दिन बस दो मिनट",
+];
+
+const ribbonWords = ["बाज़ार", "बारिश", "रेलगाड़ी", "खेत", "त्योहार", "स्कूल", "गाय", "खिड़की", "क्षमा", "श्रम"];
+
+function Eyebrow({ n, children, dark = false }: { n: string; children: ReactNode; dark?: boolean }) {
+  return (
+    <p className={`mb-4 flex items-center gap-3 text-xs font-bold uppercase tracking-[0.22em] ${dark ? "text-[#C9C6D9]" : "text-[#6B6880]"}`}>
+      <span aria-hidden="true" className="h-px w-8 bg-current opacity-60" />
+      <span>
+        <span className="tabular-nums">{n}</span> — {children}
+      </span>
+    </p>
+  );
+}
+
+function Arrow() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="transition-transform duration-300 group-hover:translate-x-1"
+    >
+      <path d="M5 12 H19 M13 6 L19 12 L13 18" />
+    </svg>
+  );
+}
+
 /** Public landing page ("/about") for judges, NGOs and the live link. */
 export default function Landing() {
+  const scrolled = useScrolled(40);
+  const reduce = useReducedMotion();
+
   return (
-    <div className="min-h-screen bg-[#FBF6EF] text-left text-[#1E1B2E]" style={{ ...headingFont, fontSize: 16, lineHeight: 1.6 }}>
+    <div
+      className="paper-grain min-h-screen overflow-x-clip bg-[#FBF6EF] text-left text-[#1E1B2E] antialiased"
+      style={{ ...headingFont, fontSize: 16, lineHeight: 1.6 }}
+    >
+      <ScrollProgress />
       <a
         href="#main"
-        className={`sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 ${focusRing}`}
+        className={`sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 ${focusRing}`}
       >
         Skip to content
       </a>
 
-      {/* ---------- Nav ---------- */}
-      <header className="relative z-20">
-        <nav aria-label="Main" className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+      {/* ---------- Top ribbon: scrolling marquee with zig-zag edge ---------- */}
+      <Marquee
+        label="Padho Bolo highlights"
+        items={ribbonTop}
+        bg={c.ink}
+        fg="#F3F1FA"
+        accent={c.sunshine}
+        speed={45}
+        className="relative z-30"
+      />
+
+      {/* ---------- Nav (sticky, frosted once scrolled) ---------- */}
+      <header
+        className={`sticky top-0 z-50 -mt-[14px] transition-[background-color,box-shadow,backdrop-filter] duration-500 ${
+          scrolled
+            ? "bg-[#FBF6EF]/80 shadow-[0_1px_0_rgba(30,27,46,0.08),0_10px_30px_-18px_rgba(30,27,46,0.25)] backdrop-blur-xl"
+            : "bg-transparent"
+        }`}
+      >
+        <nav
+          aria-label="Main"
+          className={`mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 transition-[padding] duration-500 sm:px-6 ${
+            scrolled ? "py-2.5" : "pb-4 pt-7"
+          }`}
+        >
           <a href="#top" className={`flex items-center gap-2 rounded-full ${focusRing}`} aria-label="पढ़ो बोलो / Padho Bolo — home">
             <Owl mood="idle" size={44} />
-            <span className="text-lg font-bold leading-tight sm:text-xl" aria-hidden="true">
-              पढ़ो बोलो <span className="text-[#6B6880]">/ Padho Bolo</span>
+            <span className="whitespace-nowrap text-lg font-bold leading-tight tracking-tight sm:text-xl" aria-hidden="true">
+              पढ़ो बोलो <span className="hidden font-semibold text-[#6B6880] min-[400px]:inline">/ Padho Bolo</span>
             </span>
           </a>
-          <ul className="hidden items-center gap-1 md:flex">
-            {navLinks.map((l) => (
+          <ul className="hidden items-center gap-1 rounded-full border border-[#1E1B2E]/[0.07] bg-white/60 p-1 backdrop-blur md:flex">
+            {[...navLinks, { href: GITHUB_URL, label: "GitHub" }].map((l) => (
               <li key={l.href}>
-                <a href={l.href} className={`rounded-full px-3 py-2 font-semibold hover:bg-[#F7EFE4] ${focusRing}`}>
+                <a
+                  href={l.href}
+                  className={`relative block rounded-full px-4 py-2 text-[15px] font-semibold text-[#4A4760] transition-colors duration-300 hover:bg-white hover:text-[#1E1B2E] ${focusRing}`}
+                >
                   {l.label}
                 </a>
               </li>
             ))}
-            <li>
-              <a href={GITHUB_URL} className={`rounded-full px-3 py-2 font-semibold hover:bg-[#F7EFE4] ${focusRing}`}>
-                GitHub
-              </a>
-            </li>
           </ul>
-          <a href={DEMO_URL} className={primaryBtn}>
+          <a href={DEMO_URL} className={`${primaryBtn} !min-h-[44px] shrink-0 !px-5 !text-sm sm:!min-h-[52px] sm:!px-7 sm:!text-base`}>
             Try the demo
           </a>
         </nav>
@@ -178,363 +257,467 @@ export default function Landing() {
 
       <main id="main">
         {/* ---------- Hero ---------- */}
-        <section id="top" aria-labelledby="hero-title" className="relative overflow-hidden">
-          <Blob color={c.pink} variant={1} className="absolute -left-24 -top-24 w-72 opacity-60 sm:w-96" />
-          <Blob color={c.sunshine} variant={2} className="absolute -bottom-32 -right-24 w-80 opacity-50 sm:w-[28rem]" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-8 sm:px-6 md:grid-cols-2 md:pt-16">
+        <section id="top" aria-labelledby="hero-title" className="relative">
+          <Parallax className="pointer-events-none absolute -left-28 -top-20 w-80 sm:w-[30rem]" distance={30}>
+            <Blob color={c.pink} variant={1} className="w-full opacity-50" />
+          </Parallax>
+          <Parallax className="pointer-events-none absolute -right-28 bottom-0 w-80 sm:w-[30rem]" distance={50}>
+            <Blob color={c.sunshine} variant={2} className="w-full opacity-45" />
+          </Parallax>
+          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-10 sm:px-6 md:grid-cols-[1.05fr_1fr] md:pt-16">
             <div>
-              <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1 text-sm font-bold shadow-[0_8px_24px_rgba(30,27,46,0.08)]">
-                <Doodle type="sparkle" size={16} /> Voice-first Hindi reading coach
-              </p>
-              <h1 id="hero-title" className="text-[2.1rem] font-extrabold leading-[1.15] sm:text-5xl md:text-[3.4rem]">
-                A reading coach that <WavyUnderline color={c.primary}>talks</WavyUnderline> to parents who can't read
+              <Reveal>
+                <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#1E1B2E]/[0.07] bg-white/80 px-4 py-1.5 text-sm font-bold shadow-[0_8px_24px_rgba(30,27,46,0.06)] backdrop-blur">
+                  <Doodle type="sparkle" size={16} /> Voice-first Hindi reading coach
+                </p>
+              </Reveal>
+              <h1
+                id="hero-title"
+                className="text-balance text-[2.5rem] font-extrabold leading-[1.04] tracking-[-0.03em] sm:text-6xl md:text-[4.1rem]"
+              >
+                <WordsRise>
+                  {["A reading coach that ", <WavyUnderline key="talks" color={c.primary}>talks</WavyUnderline>, " to parents who can't read"]}
+                </WordsRise>
               </h1>
-              <p className="mt-5 max-w-xl text-lg text-[#4A4760]">
-                Padho Bolo listens to a Class 1–3 child read a short Hindi story, checks every word, and then{" "}
-                <strong>speaks</strong> the result to the parent in simple Hindi — so a mother who cannot read the screen can still
-                help her child every day.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <a href={DEMO_URL} className={primaryBtn}>
-                  Try the demo
-                  <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12 H19 M13 6 L19 12 L13 18" />
-                  </svg>
-                </a>
-                <a href={VIDEO_URL} className={secondaryBtn}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                    <path d="M8 5.5 L19 12 L8 18.5 Z" />
-                  </svg>
-                  Watch 2-min video
-                </a>
-              </div>
+              <Reveal delay={0.55}>
+                <p className={`mt-6 max-w-xl ${leadClass}`}>
+                  Padho Bolo listens to a Class 1–3 child read a short Hindi story, checks every word, and then{" "}
+                  <strong className="text-[#1E1B2E]">speaks</strong> the result to the parent in simple Hindi — so a mother who cannot
+                  read the screen can still help her child every day.
+                </p>
+              </Reveal>
+              <Reveal delay={0.7}>
+                <div className="mt-9 flex flex-wrap gap-3">
+                  <a href={DEMO_URL} className={primaryBtn}>
+                    Try the demo
+                    <Arrow />
+                  </a>
+                  <a href={VIDEO_URL} className={secondaryBtn}>
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#1E1B2E] text-white transition-transform duration-300 group-hover:scale-110">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                        <path d="M8 5.5 L19 12 L8 18.5 Z" />
+                      </svg>
+                    </span>
+                    Watch 2-min video
+                  </a>
+                </div>
+              </Reveal>
+              <Reveal delay={0.85}>
+                <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-[#6B6880]">
+                  {["No sign-up", "Android + Chrome", "Open source, MIT"].map((t) => (
+                    <li key={t} className="flex items-center gap-2">
+                      <span aria-hidden="true" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#DCFCE7] text-[11px] text-[#166534]">
+                        ✓
+                      </span>
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+              </Reveal>
             </div>
 
-            <PhotoCard
-              src="hero.webp"
-              alt={ALT.hero}
-              width={1200}
-              height={670}
-              tone="yellow"
-              tilt={-4}
-              priority
-              className="mx-auto w-full max-w-[560px]"
-              imgClassName="aspect-[4/3]"
-              fallback={<HeroMotherChild className="block aspect-[4/3] w-full" />}
+            <motion.div
+              initial={reduce ? false : { opacity: 0, scale: 0.94, rotate: -2 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              transition={{ duration: 1.2, ease: EASE, delay: 0.25 }}
             >
-              <Doodle type="star" size={34} className="absolute -left-3 -top-4" />
-              <Doodle type="heart" size={28} className="absolute -right-2 -top-5" />
-              <Doodle type="squiggle" size={44} className="absolute -bottom-6 left-10" />
-              <Doodle type="arrow" size={40} className="absolute -left-12 bottom-16 hidden sm:block" />
-              <FloatingBadge color={c.card} delay={0} className="absolute -left-2 top-1/3 text-sm sm:-left-8">
-                <span aria-hidden="true">📈</span> +12 words
-              </FloatingBadge>
-              <FloatingBadge color={c.sunshine} delay={0.6} className="absolute -right-2 top-6 text-sm sm:-right-6">
-                42 WPM
-              </FloatingBadge>
-              <FloatingBadge color={c.pink} delay={1.2} className="absolute -bottom-4 right-6 text-sm">
-                हिंदी
-              </FloatingBadge>
-            </PhotoCard>
+              <Parallax distance={24}>
+                <PhotoCard
+                  src="hero.webp"
+                  alt={ALT.hero}
+                  width={1200}
+                  height={670}
+                  tone="yellow"
+                  tilt={-4}
+                  priority
+                  className="mx-auto w-full max-w-[560px]"
+                  imgClassName="aspect-[4/3]"
+                  fallback={<HeroMotherChild className="block aspect-[4/3] w-full" />}
+                >
+                  <Doodle type="star" size={34} className="absolute -left-3 -top-4" />
+                  <Doodle type="heart" size={28} className="absolute -right-2 -top-5" />
+                  <Doodle type="squiggle" size={44} className="absolute -bottom-6 left-10" />
+                  <Doodle type="arrow" size={40} className="absolute -left-12 bottom-16 hidden sm:block" />
+                  <FloatingBadge color={c.card} delay={0} className="absolute -left-2 top-1/3 text-sm sm:-left-8">
+                    <span aria-hidden="true">📈</span> +12 words
+                  </FloatingBadge>
+                  <FloatingBadge color={c.sunshine} delay={0.6} className="absolute -right-2 top-6 text-sm sm:-right-6">
+                    42 WPM
+                  </FloatingBadge>
+                  <FloatingBadge color={c.pink} delay={1.2} className="absolute -bottom-4 right-6 text-sm">
+                    हिंदी
+                  </FloatingBadge>
+                </PhotoCard>
+              </Parallax>
+            </motion.div>
           </div>
         </section>
 
+        {/* ---------- Tilted word ribbon ---------- */}
+        <div className="relative z-10 -my-2 overflow-hidden py-8">
+          <div className="-mx-6 -rotate-[1.6deg]">
+            <Marquee
+              label="Words children practise"
+              items={ribbonWords.map((w) => (
+                <span key={w} lang="hi" className="text-lg">
+                  {w}
+                </span>
+              ))}
+              bg={c.primary}
+              fg={c.onPrimary}
+              accent={c.ink}
+              speed={32}
+              reverse
+              edges="both"
+            />
+          </div>
+        </div>
+
         {/* ---------- Problem ---------- */}
-        <section aria-labelledby="problem-title" className="relative overflow-hidden py-12">
-          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 md:grid-cols-2">
-            <div className="md:order-2">
-              <h2 id="problem-title" className="text-3xl font-extrabold sm:text-4xl">
+        <section aria-labelledby="problem-title" className="relative py-20">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 md:grid-cols-2">
+            <Reveal className="md:order-2">
+              <Eyebrow n="01">The problem</Eyebrow>
+              <h2 id="problem-title" className={h2Class}>
                 She wants to help. She <WavyUnderline color={c.pink}>can't tell</WavyUnderline> if it was right.
               </h2>
-              <p className="mt-4 text-lg text-[#4A4760]">
+              <p className={`mt-5 ${leadClass}`}>
                 Millions of parents of Class 1–3 children never had the chance to learn to read well themselves. Teachers check
                 oral reading fluency with a stopwatch and paper; at home there is no one to say whether the child read correctly.
               </p>
-            </div>
-            <PhotoCard
-              src="problem.webp"
-              alt={ALT.problem}
-              width={1200}
-              height={670}
-              tone="pink"
-              tilt={3}
-              className="mx-auto w-full max-w-[520px] md:order-1"
-            >
-              <Doodle type="sparkle" size={30} className="absolute -right-3 -top-4" />
-              <FloatingBadge color={c.card} delay={0.4} className="absolute -bottom-4 left-4 text-sm">
-                <span aria-hidden="true">🤔</span> सही पढ़ा?
-              </FloatingBadge>
-            </PhotoCard>
+            </Reveal>
+            <Reveal className="md:order-1" delay={0.1}>
+              <PhotoCard src="problem.webp" alt={ALT.problem} width={1200} height={670} tone="pink" tilt={3} className="mx-auto w-full max-w-[520px]">
+                <Doodle type="sparkle" size={30} className="absolute -right-3 -top-4" />
+                <FloatingBadge color={c.card} delay={0.4} className="absolute -bottom-4 left-4 text-sm">
+                  <span aria-hidden="true">🤔</span> सही पढ़ा?
+                </FloatingBadge>
+              </PhotoCard>
+            </Reveal>
           </div>
         </section>
 
         {/* ---------- Stats ---------- */}
         <section id="impact" aria-labelledby="impact-title" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <h2 id="impact-title" className="text-3xl font-extrabold sm:text-4xl">
-            Why reading fluency matters
-          </h2>
-          <p className="mt-2 max-w-2xl text-[#4A4760]">
-            National goals give context for what Padho Bolo measures — correct words per minute. They are benchmarks, not claims about
-            this prototype.
-          </p>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {stats.map((s) => (
-              <li key={s.label} className={card}>
-                <p className="text-4xl font-extrabold leading-none">
-                  {s.value}
-                  {s.unit && <span className="ml-1 text-lg font-bold text-[#6B6880]">{s.unit}</span>}
+          <Reveal>
+            <Eyebrow n="02">Why it matters</Eyebrow>
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <h2 id="impact-title" className={`${h2Class} max-w-xl`}>
+                Why reading fluency matters
+              </h2>
+              <p className="max-w-md text-[#4A4760]">
+                National goals give context for what Padho Bolo measures — correct words per minute. They are benchmarks, not claims
+                about this prototype.
+              </p>
+            </div>
+          </Reveal>
+          <Stagger className="mt-10 grid overflow-hidden rounded-[28px] border border-[#1E1B2E]/[0.07] bg-white shadow-[0_8px_24px_rgba(30,27,46,0.06)] sm:grid-cols-2 lg:grid-cols-4">
+            {stats.map((s, i) => (
+              <StaggerItem
+                key={s.label}
+                className={`relative p-7 ${i > 0 ? "border-t border-[#1E1B2E]/[0.07] sm:border-t-0" : ""} ${
+                  i % 2 === 1 ? "sm:border-l sm:border-[#1E1B2E]/[0.07]" : ""
+                } ${i === 2 ? "sm:border-t sm:border-[#1E1B2E]/[0.07] lg:border-l lg:border-t-0" : ""} ${
+                  i === 3 ? "sm:border-t lg:border-t-0" : ""
+                }`}
+              >
+                <p className="text-5xl font-extrabold leading-none tracking-[-0.03em]">
+                  <CountUp value={s.value} />
+                  {s.unit && <span className="ml-1.5 text-lg font-bold tracking-normal text-[#6B6880]">{s.unit}</span>}
                 </p>
-                <p className="mt-2 font-bold">{s.label}</p>
+                <p className="mt-4 font-bold">{s.label}</p>
                 <p className="mt-1 text-sm text-[#6B6880]">
                   <span className="sr-only">Source: </span>
                   {s.note}
                 </p>
-              </li>
+              </StaggerItem>
             ))}
-          </ul>
+          </Stagger>
         </section>
 
         {/* ---------- How it works ---------- */}
-        <section id="how-it-works" aria-labelledby="how-title" className="relative bg-[#F7EFE4] py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 id="how-title" className="text-3xl font-extrabold sm:text-4xl">
-              How it works
-            </h2>
-            <p className="mt-2 text-[#4A4760]">One flow, four steps, about two minutes a day.</p>
-            <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {steps.map((s, i) => (
-                <li key={s.title} className={`${card} !p-4`}>
-                  <div className="relative mb-5">
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-[20px]"
-                      style={{ background: s.bg === c.soft ? c.sunshine : s.bg, transform: `rotate(${i % 2 ? 2 : -2}deg)` }}
-                    />
-                    <img
-                      src={`${import.meta.env.BASE_URL}images/${s.img}`}
-                      alt={s.alt}
-                      width={800}
-                      height={445}
-                      loading="lazy"
-                      decoding="async"
-                      className="relative block aspect-[16/10] w-full rounded-[18px] border-4 border-white object-cover"
-                    />
-                    <span className="absolute -bottom-4 left-3">
-                      <Icon bg={s.bg}>{s.icon}</Icon>
-                    </span>
-                  </div>
-                  <h3 className="mt-6 text-xl font-bold">
-                    <span className="text-[#6B6880]">{i + 1}. </span>
-                    {s.title}
-                  </h3>
-                  <p className="font-semibold text-[#4A4760]" lang="hi">
-                    {s.hi}
-                  </p>
-                  <p className="mt-2 text-[#4A4760]">{s.body}</p>
-                </li>
-              ))}
-            </ol>
+        <section id="how-it-works" aria-labelledby="how-title" className="relative mt-16">
+          <ZigZagEdge color={c.soft} direction="up" />
+          <div className="bg-[#F7EFE4] py-20">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <Reveal>
+                <Eyebrow n="03">How it works</Eyebrow>
+                <h2 id="how-title" className={h2Class}>
+                  How it works
+                </h2>
+                <p className={`mt-3 ${leadClass}`}>One flow, four steps, about two minutes a day.</p>
+              </Reveal>
+              <Stagger as="ol" className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {steps.map((s, i) => (
+                  <StaggerItem key={s.title} className={`${card} group !p-4`}>
+                    <div className="relative mb-5">
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-[20px] transition-[rotate] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] [rotate:var(--tilt)] group-hover:[rotate:calc(var(--tilt)*2)]"
+                        style={{ background: s.bg === c.soft ? c.sunshine : s.bg, ["--tilt" as string]: `${i % 2 ? 2 : -2}deg` }}
+                      />
+                      <div className="relative overflow-hidden rounded-[18px] border-4 border-white">
+                        <img
+                          src={`${import.meta.env.BASE_URL}images/${s.img}`}
+                          alt={s.alt}
+                          width={800}
+                          height={445}
+                          loading="lazy"
+                          decoding="async"
+                          className="block aspect-[16/10] w-full object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
+                        />
+                      </div>
+                      <span className="absolute -bottom-4 left-3">
+                        <Icon bg={s.bg}>{s.icon}</Icon>
+                      </span>
+                      <span aria-hidden="true" className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-extrabold tabular-nums backdrop-blur">
+                        0{i + 1}
+                      </span>
+                    </div>
+                    <h3 className="mt-6 text-xl font-bold tracking-tight">
+                      <span className="sr-only">{i + 1}. </span>
+                      {s.title}
+                    </h3>
+                    <p className="font-semibold text-[#4A4760]" lang="hi">
+                      {s.hi}
+                    </p>
+                    <p className="mt-2 text-[#4A4760]">{s.body}</p>
+                  </StaggerItem>
+                ))}
+              </Stagger>
+            </div>
           </div>
+          <ZigZagEdge color={c.soft} direction="down" />
         </section>
 
         {/* ---------- Why voice ---------- */}
-        <section aria-labelledby="voice-title" className="relative overflow-hidden py-16">
-          <Blob color={c.periwinkle} variant={3} className="absolute -left-20 top-10 w-72 opacity-25" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 md:grid-cols-2">
-            <PhotoCard
-              src="why-voice.webp"
-              alt={ALT.whyVoice}
-              width={1200}
-              height={670}
-              tone="periwinkle"
-              tilt={-3}
-              className="mx-auto w-full max-w-[520px]"
-              fallback={<ChildReading className="block h-auto w-full bg-white p-6" />}
-            >
-              <Doodle type="sparkle" size={30} className="absolute -right-3 -top-4" />
-              <Doodle type="heart" size={26} className="absolute -bottom-4 left-8" />
-              <FloatingBadge color={c.sunshine} delay={0.3} className="absolute -right-2 bottom-6 text-sm">
-                <span aria-hidden="true">🔊</span> “आज 42 शब्द!”
-              </FloatingBadge>
-            </PhotoCard>
+        <section aria-labelledby="voice-title" className="relative py-24">
+          <Parallax className="pointer-events-none absolute -left-24 top-10 w-80" distance={40}>
+            <Blob color={c.periwinkle} variant={3} className="w-full opacity-20" />
+          </Parallax>
+          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 md:grid-cols-2">
+            <Reveal>
+              <PhotoCard
+                src="why-voice.webp"
+                alt={ALT.whyVoice}
+                width={1200}
+                height={670}
+                tone="periwinkle"
+                tilt={-3}
+                className="mx-auto w-full max-w-[520px]"
+                fallback={<ChildReading className="block h-auto w-full bg-white p-6" />}
+              >
+                <Doodle type="sparkle" size={30} className="absolute -right-3 -top-4" />
+                <Doodle type="heart" size={26} className="absolute -bottom-4 left-8" />
+                <FloatingBadge color={c.sunshine} delay={0.3} className="absolute -right-2 bottom-6 text-sm">
+                  <span aria-hidden="true">🔊</span> “आज 42 शब्द!”
+                </FloatingBadge>
+              </PhotoCard>
+            </Reveal>
             <div>
-              <h2 id="voice-title" className="text-3xl font-extrabold sm:text-4xl">
-                Why <WavyUnderline color={c.periwinkle}>voice</WavyUnderline> first?
-              </h2>
-              <ul className="mt-6 space-y-5">
+              <Reveal>
+                <Eyebrow n="04">Why voice</Eyebrow>
+                <h2 id="voice-title" className={h2Class}>
+                  Why <WavyUnderline color={c.periwinkle}>voice</WavyUnderline> first?
+                </h2>
+              </Reveal>
+              <Stagger className="mt-8 space-y-6">
                 {[
                   { t: "The parent may not read", b: "Every instruction and every result is spoken in simple Hindi. Icons and colours support; text is never the only signal." },
                   { t: "Existing tools serve schools", b: "Great AI reading assessments exist for teachers and states. Padho Bolo is built for the parent at home." },
                   { t: "Feedback she can act on", b: "\"आज 42 शब्द प्रति मिनट — कल से 5 ज़्यादा।\" Clear numbers, tricky words and tomorrow's practice." },
                 ].map((p) => (
-                  <li key={p.t} className="flex gap-4">
-                    <span aria-hidden="true" className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F59E0B] font-bold text-[#1F1300]">
+                  <StaggerItem key={p.t} className="flex gap-4">
+                    <span aria-hidden="true" className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F59E0B] font-bold text-[#1F1300] shadow-[0_6px_16px_-6px_rgba(217,119,6,0.6)]">
                       ✓
                     </span>
                     <div>
-                      <h3 className="text-lg font-bold">{p.t}</h3>
+                      <h3 className="text-lg font-bold tracking-tight">{p.t}</h3>
                       <p className="text-[#4A4760]">{p.b}</p>
                     </div>
-                  </li>
+                  </StaggerItem>
                 ))}
-              </ul>
+              </Stagger>
             </div>
           </div>
         </section>
 
-        {/* ---------- Privacy & tech ---------- */}
-        <section id="privacy" aria-labelledby="privacy-title" className="bg-[#F7EFE4] py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 id="privacy-title" className="text-3xl font-extrabold sm:text-4xl">
-              Private by design, open by default
-            </h2>
-            <p className="mt-2 max-w-2xl text-[#4A4760]">
-              Scores are computed by deterministic, tested code — never by an AI model. An optional local LLM only helps with the
-              wording of feedback.
-            </p>
-            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {tech.map((t) => (
-                <li key={t.title} className={card}>
-                  <Icon bg={t.bg}>{t.icon}</Icon>
-                  <h3 className="text-xl font-bold">{t.title}</h3>
-                  <p className="mt-2 text-[#4A4760]">{t.body}</p>
-                </li>
-              ))}
-            </ul>
+        {/* ---------- Privacy & tech (dark, zig-zag edges) ---------- */}
+        <section id="privacy" aria-labelledby="privacy-title" className="relative">
+          <ZigZagEdge color={c.ink} direction="up" />
+          <div className="relative overflow-hidden bg-[#1E1B2E] py-20 text-[#F3F1FA]">
+            <Blob color={c.periwinkle} variant={2} className="pointer-events-none absolute -right-24 -top-24 w-96 opacity-[0.12]" />
+            <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+              <Reveal>
+                <Eyebrow n="05" dark>
+                  Privacy &amp; tech
+                </Eyebrow>
+                <h2 id="privacy-title" className={`${h2Class} max-w-2xl text-white`}>
+                  Private by design, open by default
+                </h2>
+                <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#C9C6D9]">
+                  Scores are computed by deterministic, tested code — never by an AI model. An optional local LLM only helps with
+                  the wording of feedback.
+                </p>
+              </Reveal>
+              <Stagger className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {tech.map((t) => (
+                  <StaggerItem
+                    key={t.title}
+                    className="rounded-[24px] border border-white/10 bg-white/[0.04] p-6 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.07]"
+                  >
+                    <Icon bg={t.bg}>{t.icon}</Icon>
+                    <h3 className="text-xl font-bold tracking-tight text-white">{t.title}</h3>
+                    <p className="mt-2 text-[#C9C6D9]">{t.body}</p>
+                  </StaggerItem>
+                ))}
+              </Stagger>
+            </div>
           </div>
+          <ZigZagEdge color={c.ink} direction="down" />
         </section>
 
         {/* ---------- Families & community ---------- */}
-        <section aria-labelledby="community-title" className="relative overflow-hidden py-16">
-          <Blob color={c.sunshine} variant={1} className="absolute -right-24 top-0 w-72 opacity-40" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 md:grid-cols-2">
+        <section aria-labelledby="community-title" className="relative py-24">
+          <Parallax className="pointer-events-none absolute -right-24 top-0 w-80" distance={40}>
+            <Blob color={c.sunshine} variant={1} className="w-full opacity-40" />
+          </Parallax>
+          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 md:grid-cols-2">
             <div>
-              <h2 id="community-title" className="text-3xl font-extrabold sm:text-4xl">
-                Small wins the whole <WavyUnderline color={c.primary}>family</WavyUnderline> can hear
-              </h2>
-              <p className="mt-4 text-lg text-[#4A4760]">
-                A daily two-minute reading turns into a moment to celebrate at home. Next on our roadmap: helping community groups
-                and NGOs run reading circles, with an opt-in dashboard and consent-based sync.
-              </p>
-              <PhotoCard
-                src="celebration.webp"
-                alt={ALT.celebration}
-                width={1200}
-                height={670}
-                tone="pink"
-                tilt={-2}
-                className="mt-8 w-full max-w-[420px]"
-              >
-                <FloatingBadge color={c.card} delay={0.5} className="absolute -right-3 -top-4 text-sm">
-                  <span aria-hidden="true">⭐</span> नया रिकॉर्ड
+              <Reveal>
+                <Eyebrow n="06">What's next</Eyebrow>
+                <h2 id="community-title" className={h2Class}>
+                  Small wins the whole <WavyUnderline color={c.primary}>family</WavyUnderline> can hear
+                </h2>
+                <p className={`mt-5 ${leadClass}`}>
+                  A daily two-minute reading turns into a moment to celebrate at home. Next on our roadmap: helping community groups
+                  and NGOs run reading circles, with an opt-in dashboard and consent-based sync.
+                </p>
+              </Reveal>
+              <Reveal delay={0.15}>
+                <PhotoCard src="celebration.webp" alt={ALT.celebration} width={1200} height={670} tone="pink" tilt={-2} className="mt-10 w-full max-w-[420px]">
+                  <FloatingBadge color={c.card} delay={0.5} className="absolute -right-3 -top-4 text-sm">
+                    <span aria-hidden="true">⭐</span> नया रिकॉर्ड
+                  </FloatingBadge>
+                </PhotoCard>
+              </Reveal>
+            </div>
+            <Reveal delay={0.1}>
+              <PhotoCard src="community.webp" alt={ALT.community} width={1200} height={670} tone="periwinkle" tilt={3} className="mx-auto w-full max-w-[540px]">
+                <Doodle type="star" size={32} className="absolute -left-3 -top-4" />
+                <Doodle type="squiggle" size={44} className="absolute -bottom-6 right-12" />
+                <FloatingBadge color={c.sunshine} delay={0.9} className="absolute -left-3 bottom-8 text-sm">
+                  Roadmap
                 </FloatingBadge>
               </PhotoCard>
-            </div>
-            <PhotoCard
-              src="community.webp"
-              alt={ALT.community}
-              width={1200}
-              height={670}
-              tone="periwinkle"
-              tilt={3}
-              className="mx-auto w-full max-w-[540px]"
-            >
-              <Doodle type="star" size={32} className="absolute -left-3 -top-4" />
-              <Doodle type="squiggle" size={44} className="absolute -bottom-6 right-12" />
-              <FloatingBadge color={c.sunshine} delay={0.9} className="absolute -left-3 bottom-8 text-sm">
-                Roadmap
-              </FloatingBadge>
-            </PhotoCard>
+            </Reveal>
           </div>
         </section>
 
         {/* ---------- Quotes ---------- */}
         <section aria-labelledby="quotes-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="quotes-title" className="text-3xl font-extrabold sm:text-4xl">
-              What we hope to hear
-            </h2>
-            <p className="rounded-full bg-[#FEF3C7] px-4 py-1 text-sm font-bold">Illustrative — pilot feedback coming soon</p>
-          </div>
-          <ul className="mt-8 grid gap-4 md:grid-cols-3">
+          <Reveal className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <Eyebrow n="07">Voices</Eyebrow>
+              <h2 id="quotes-title" className={h2Class}>
+                What we hope to hear
+              </h2>
+            </div>
+            <p className="rounded-full bg-[#FEF3C7] px-4 py-1.5 text-sm font-bold">Illustrative — pilot feedback coming soon</p>
+          </Reveal>
+          <Stagger className="mt-10 grid gap-5 md:grid-cols-3">
             {quotes.map((q) => (
-              <li key={q.who} className={`${card} relative`}>
-                <p className="mb-3 inline-block rounded-full bg-[#F7EFE4] px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-[#4A4760]">
+              <StaggerItem key={q.who} className={`${card} relative !p-7`}>
+                <span aria-hidden="true" className="absolute right-6 top-3 font-serif text-7xl leading-none text-[#F59E0B]/25">
+                  “
+                </span>
+                <p className="mb-4 inline-block rounded-full bg-[#F7EFE4] px-3 py-0.5 text-xs font-bold uppercase tracking-[0.14em] text-[#4A4760]">
                   Illustrative
                 </p>
                 <blockquote>
-                  <p className="text-lg font-semibold" lang={/[ऀ-ॿ]/.test(q.text) ? "hi" : "en"}>
+                  <p className="text-lg font-semibold leading-snug" lang={/[ऀ-ॿ]/.test(q.text) ? "hi" : "en"}>
                     “{q.text}”
                   </p>
                   {q.en && <p className="mt-2 text-sm text-[#6B6880]">({q.en})</p>}
                 </blockquote>
-                <p className="mt-4 text-sm font-bold text-[#4A4760]">— {q.who} (illustrative, not a real quote)</p>
-              </li>
+                <p className="mt-5 border-t border-[#1E1B2E]/[0.07] pt-4 text-sm font-bold text-[#4A4760]">
+                  — {q.who} (illustrative, not a real quote)
+                </p>
+              </StaggerItem>
             ))}
-          </ul>
+          </Stagger>
         </section>
 
         {/* ---------- CTA band ---------- */}
-        <section aria-labelledby="cta-title" className="px-4 pb-16 sm:px-6">
-          <div className="relative mx-auto flex max-w-6xl flex-col items-center gap-6 overflow-hidden rounded-[32px] bg-[#FAD565] px-6 py-12 text-center sm:flex-row sm:text-left">
-            <Owl mood="happy" size={120} />
-            <div className="flex-1">
-              <h2 id="cta-title" className="text-2xl font-extrabold sm:text-3xl">
-                Hear it for yourself
-              </h2>
-              <p className="mt-1 text-[#1E1B2E]">Open the demo on an Android phone in Chrome — no sign-up, no API keys.</p>
+        <section aria-labelledby="cta-title" className="px-4 pb-20 pt-6 sm:px-6">
+          <Reveal className="relative mx-auto max-w-6xl">
+            <div className="relative flex flex-col items-center gap-6 overflow-hidden rounded-[36px] bg-[#FAD565] px-6 py-14 text-center shadow-[0_30px_60px_-30px_rgba(217,119,6,0.55)] sm:flex-row sm:px-12 sm:text-left">
+              <Blob color={c.primary} variant={3} className="pointer-events-none absolute -right-16 -top-20 w-72 opacity-30" />
+              <Doodle type="sparkle" size={26} className="absolute left-8 top-6" />
+              <Owl mood="happy" size={130} />
+              <div className="relative flex-1">
+                <h2 id="cta-title" className="text-balance text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
+                  Hear it for yourself
+                </h2>
+                <p className="mt-2 text-lg text-[#1E1B2E]">Open the demo on an Android phone in Chrome — no sign-up, no API keys.</p>
+              </div>
+              <a href={DEMO_URL} className={`${darkBtn} relative`}>
+                Try the demo
+                <Arrow />
+              </a>
             </div>
-            <a href={DEMO_URL} className={darkBtn}>
-              Try the demo
-            </a>
-          </div>
+          </Reveal>
         </section>
       </main>
 
       {/* ---------- Footer ---------- */}
-      <footer className="bg-[#1E1B2E] text-[#F3F1FA]">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3">
+      <footer className="relative bg-[#1E1B2E] text-[#F3F1FA]">
+        <ZigZagEdge color={c.ink} direction="up" className="absolute -top-[13px] left-0" />
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-8 pt-16 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
             <p className="flex items-center gap-2 text-xl font-bold">
               <Owl mood="idle" size={40} /> पढ़ो बोलो / Padho Bolo
             </p>
-            <p className="mt-3 text-[#C9C6D9]">A voice-first Hindi reading coach for parents. Open source, MIT licensed.</p>
+            <p className="mt-3 max-w-sm text-[#C9C6D9]">A voice-first Hindi reading coach for parents. Open source, MIT licensed.</p>
           </div>
           <nav aria-label="Footer">
-            <h2 className="text-base font-bold">Explore</h2>
-            <ul className="mt-3 space-y-2 text-[#C9C6D9]">
+            <h2 className="text-xs font-bold uppercase tracking-[0.22em] text-[#C9C6D9]">Explore</h2>
+            <ul className="mt-4 space-y-2.5">
               {navLinks.map((l) => (
                 <li key={l.href}>
-                  <a href={l.href} className={`rounded hover:text-white hover:underline ${focusRingDark}`}>
+                  <a href={l.href} className={`rounded text-[#E6E3F2] transition-colors hover:text-[#FAD565] ${focusRingDark}`}>
                     {l.label}
                   </a>
                 </li>
               ))}
               <li>
-                <a href={DEMO_URL} className={`rounded hover:text-white hover:underline ${focusRingDark}`}>
+                <a href={DEMO_URL} className={`rounded text-[#E6E3F2] transition-colors hover:text-[#FAD565] ${focusRingDark}`}>
                   Try the demo
                 </a>
               </li>
             </ul>
           </nav>
           <div>
-            <h2 className="text-base font-bold">Project</h2>
-            <ul className="mt-3 space-y-2 text-[#C9C6D9]">
+            <h2 className="text-xs font-bold uppercase tracking-[0.22em] text-[#C9C6D9]">Project</h2>
+            <ul className="mt-4 space-y-2.5 text-[#E6E3F2]">
               <li>
-                <a href={GITHUB_URL} className={`rounded hover:text-white hover:underline ${focusRingDark}`}>
+                <a href={GITHUB_URL} className={`rounded transition-colors hover:text-[#FAD565] ${focusRingDark}`}>
                   Source code on GitHub
                 </a>
               </li>
               <li>
-                <a href={`${GITHUB_URL}/blob/main/contracts/scoring-spec.md`} className={`rounded hover:text-white hover:underline ${focusRingDark}`}>
+                <a href={`${GITHUB_URL}/blob/main/contracts/scoring-spec.md`} className={`rounded transition-colors hover:text-[#FAD565] ${focusRingDark}`}>
                   How scoring works
                 </a>
               </li>
-              <li>Built by the Padho Bolo team</li>
+              <li className="text-[#C9C6D9]">Built by the Padho Bolo team</li>
             </ul>
           </div>
         </div>
-        <p className="border-t border-white/10 px-4 py-4 text-center text-sm text-[#C9C6D9]">
+        <p aria-hidden="true" className="text-outline select-none overflow-hidden whitespace-nowrap px-4 text-center text-[22vw] font-extrabold leading-[0.9] tracking-[-0.04em] sm:text-[17vw] lg:text-[13rem]">
+          पढ़ो बोलो
+        </p>
+        <p className="border-t border-white/10 px-4 py-5 text-center text-sm text-[#C9C6D9]">
           Statistics cited are public benchmarks for context. Images are AI-generated and illustrative.
         </p>
       </footer>

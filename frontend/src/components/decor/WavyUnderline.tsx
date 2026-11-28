@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { palette } from "./palette";
 
 export interface WavyUnderlineProps {
@@ -7,8 +8,9 @@ export interface WavyUnderlineProps {
   children?: ReactNode;
 }
 
-/** Inline wrapper that draws a hand-drawn wavy line under its children. */
+/** Inline wrapper that draws a hand-drawn wavy line under its children (draws itself in on first view). */
 export function WavyUnderline({ color = palette.primary, className, children }: WavyUnderlineProps) {
+  const reduce = useReducedMotion();
   return (
     <span
       className={className}
@@ -32,7 +34,11 @@ export function WavyUnderline({ color = palette.primary, className, children }: 
           pointerEvents: "none",
         }}
       >
-        <path
+        <motion.path
+          initial={reduce ? false : { pathLength: 0, opacity: 0 }}
+          whileInView={{ pathLength: 1, opacity: 1 }}
+          viewport={{ once: true, amount: 0.8 }}
+          transition={{ duration: 1.1, ease: [0.65, 0, 0.35, 1], delay: 0.45 }}
           d="M2 7 C12 1 20 1 30 6 S48 11 58 6 S76 1 86 6 S104 11 118 5"
           fill="none"
           stroke={color}
