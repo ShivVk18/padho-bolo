@@ -1,4 +1,4 @@
-# Padho Bolo — Scoring Specification (v1)
+# Padho Bolo — Scoring Specification (v2: Hindi + English)
 
 Owned by LEAD. Python (`backend/app/scoring.py`) and TypeScript
 (`frontend/src/lib/scoring.ts`) implementations MUST produce identical output for
@@ -9,15 +9,19 @@ never computes or alters any number here.
 
 ```
 score(expected_text: str, recognised: list[RecognisedWord], grade: int = 2,
-      duration_override_sec: float | None = None) -> ScoreResult
+      duration_override_sec: float | None = None, language: "hi" | "en" = "hi") -> ScoreResult
 
 RecognisedWord = { word: str, start: float, end: float, prob: float | null }
 ```
 
-Python: `score(expected_text, recognised, grade=2, duration_override_sec=None)`
+Python: `score(expected_text, recognised, grade=2, duration_override_sec=None, language="hi")`
 returning a `dict` (or dataclass with `.to_dict()`) whose keys match the fixture.
-TypeScript: `score(expectedText, recognised, { grade?, durationOverrideSec? })`
+TypeScript: `score(expectedText, recognised, { grade?, durationOverrideSec?, language? })`
 returning an object with the **same snake_case keys** as the fixture.
+
+The algorithm is the same for every language; `language` only selects the CWPM band table (§8).
+Normalisation is script-aware by construction (the Devanagari rules are no-ops on Latin text).
+Fixtures carry `language` (default `"hi"` if absent) and both implementations must pass all of them.
 
 `ScoreResult` keys: `word_results, insertions, correct, total, cwpm, accuracy,
 duration_sec, long_pauses, difficult_words, band`.
@@ -31,14 +35,18 @@ Applied to every token for *comparison only* (display text keeps the original fo
    decomposes the precomposed nukta letters U+0958–U+095F, so removing U+093C covers both forms).
 3. Replace chandrabindu U+0901 with anusvara U+0902.
 4. Remove ZWJ U+200D and ZWNJ U+200C.
-5. Lowercase (affects Latin only).
+5. Remove apostrophes `'` U+0027, `’` U+2019, `‘` U+2018, `ʼ` U+02BC (so "can't" == "cant" == "can’t").
+6. Lowercase (affects Latin only).
 
 ## 2. Tokenisation  `tokenise(text) -> list[str]`
 
 1. Replace every punctuation char with a space. Punctuation set:
-   `। ॥ , . ? ! " ' ; : - – — ( ) [ ] “ ” ‘ ’ …`
+   `। ॥ , . ? ! " ; : - – — ( ) [ ] “ ” …`
+   (Apostrophes are NOT in this set: "can't" stays one word.)
 2. Split on any whitespace (collapse runs).
-3. Drop empty tokens.
+3. Strip apostrophe characters (`' ’ ‘ ʼ`) from the start and end of each token (quote marks),
+   keeping inner ones for display ("can't" stays "can't"; "‘hello’" becomes "hello").
+4. Drop empty tokens.
 
 Expected words: `tokenise(expected_text)`; for each token, `display` = the token
 itself (original spelling, punctuation already removed) and `key` = `normalise_word(token)`.
@@ -114,10 +122,17 @@ If no such expected word exists, the pause is not recorded.
 
 ## 8. Bands
 
-Per-grade thresholds in one constants table (default identical for all grades):
-`BANDS = { 1: (25, 45), 2: (25, 45), 3: (25, 45) }` meaning
-`red` if cwpm < 25, `yellow` if 25 ≤ cwpm < 45, `green` if cwpm ≥ 45.
-Unknown grade → use grade 2.
+One constants table per language, configurable by grade. `(lo, hi)` means
+`red` if cwpm < lo, `yellow` if lo ≤ cwpm < hi, `green` if cwpm ≥ hi.
+```
+BANDS = {
+  "hi": { 1: (25, 45), 2: (25, 45), 3: (25, 45) },
+  "en": { 1: (20, 40), 2: (30, 60), 3: (40, 80) },
+}
+```
+Unknown language → `"hi"`. Unknown grade → grade 2 of that language.
+(English thresholds are conservative starting points for Indian Class 1–3 learners of English
+as a second language; they are configuration, not a research claim.)
 
 ## 9. Difficult words
 

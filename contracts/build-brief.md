@@ -102,3 +102,20 @@ Path `frontend/src/components/decor/index.ts` exports (all inline SVG, palette c
 ```
 Illustrations: `frontend/src/assets/illustrations/index.ts` exports React components `HeroMotherChild`, `ChildReading` (props `{ className?: string }`).
 Landing: `frontend/src/pages/landing/Landing.tsx` default export; Agent 3 routes `/about` to it (lazy). "Try the demo" links to `/?demo=1` (relative to Vite base).
+
+## v2 changes (LEAD) — Hindi + English reading, cleaner visual style
+1. **Bilingual reading coach.** Padho Bolo teaches reading in Hindi AND English (more Indian
+   languages later). Each child has a `reading_language` ("hi" | "en"), chosen in Setup and
+   switchable any time (Home + Settings). Passages, Whisper language, Web Speech language
+   (hi-IN / en-IN), scoring bands and progress all follow the reading language. The parent's
+   APP language (हिंदी / English UI + spoken voice) is a separate preference — a Hindi-speaking
+   mother can coach a child who is reading English. See contracts/api.md v2 and scoring-spec v2.
+   English passages are ORIGINAL, simple, Indian-context (names like Riya, Ravi, Meena; mango,
+   train, monsoon, market, school), same word-count ranges per class as Hindi.
+   Copy must never say "Hindi-only"; say "Hindi & English" and "more Indian languages coming".
+2. **No floating decoration.** The user finds floating badges and scattered doodles "AI slop".
+   Remove FloatingBadge clusters and doodles scattered around photos on the landing page; no
+   bobbing/floating loops anywhere. Information pills that carry real data (e.g. "+5 शब्द",
+   "🔥 3 दिन" on the Result screen) stay but are STATIC (gentle one-time entrance at most).
+   Keep the restrained, premium direction: clean photo cards, typography, zig-zag ribbons,
+   one-time scroll reveals.

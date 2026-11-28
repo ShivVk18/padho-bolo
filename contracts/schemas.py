@@ -1,4 +1,4 @@
-"""Padho Bolo API contract v1 — mirrors contracts/api.md. Owned by LEAD.
+"""Padho Bolo API contract v2 (Hindi + English) — mirrors contracts/api.md. Owned by LEAD.
 
 The backend imports these via `app.schemas` (a copy kept in sync by the LEAD;
 see backend/app/schemas.py). Do not edit without updating api.md and types.ts.
@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 Grade = Literal[1, 2, 3]
 Band = Literal["red", "yellow", "green"]
 WordStatus = Literal["correct", "wrong", "skipped", "check"]
+ReadingLanguage = Literal["hi", "en"]
 
 
 class Health(BaseModel):
@@ -24,16 +25,29 @@ class ChildCreate(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     grade: Grade
     avatar: str = Field(min_length=1, max_length=32)
+    reading_language: ReadingLanguage = "hi"
 
 
-class ChildOut(ChildCreate):
+class ChildUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    grade: Optional[Grade] = None
+    avatar: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    reading_language: Optional[ReadingLanguage] = None
+
+
+class ChildOut(BaseModel):
     id: int
+    name: str
+    grade: Grade
+    avatar: str
+    reading_language: ReadingLanguage
     created_at: str
 
 
 class PassageOut(BaseModel):
     id: int
     grade: Grade
+    language: ReadingLanguage
     text: str
     source: Literal["seed", "generated"]
 
@@ -51,6 +65,7 @@ class LongPause(BaseModel):
 
 class AssessResult(BaseModel):
     attempt_id: int
+    language: ReadingLanguage
     transcript: str
     word_results: list[WordResult]
     insertions: int
@@ -64,20 +79,24 @@ class AssessResult(BaseModel):
     band: Band
     change_vs_last: Optional[int]
     feedback_text_hi: str
+    feedback_text_en: str
     feedback_source: Literal["llm", "template"]
 
 
 class AttemptSummary(BaseModel):
     attempt_id: int
     started_at: str
+    language: ReadingLanguage
     cwpm: int
     accuracy: float
     band: Band
 
 
 class Progress(BaseModel):
+    language: ReadingLanguage
     attempts: list[AttemptSummary]
     weekly_summary_hi: str
+    weekly_summary_en: str
     streak_days: int
     best_cwpm: int
 
