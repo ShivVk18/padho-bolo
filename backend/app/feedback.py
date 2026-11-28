@@ -1,0 +1,344 @@
+"""Spoken Hindi feedback for parents (Agent 2).
+
+The optional local LLM (Ollama) only *phrases* feedback; every number it may
+mention is computed by deterministic code and passed in explicitly. LLM output
+is validated and any failure (unreachable, timeout, English, wrong/missing
+number, too long) falls back to deterministic Hindi templates.
+
+All public functions return ``(text, source)`` with source in {"llm", "template"}.
+They are blocking (httpx sync client) — call from a worker thread in async code.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import threading
+import time
+from typing import Any, Iterable
+
+import httpx
+
+from app.config import settings
+
+log = logging.getLogger("padho.feedback")
+
+HEALTH_TTL_SEC = 30.0
+HEALTH_TIMEOUT_SEC = 1.0
+MAX_WORDS = 60
+
+# Tests may set this to an httpx.MockTransport. None = real network.
+_transport: httpx.BaseTransport | None = None
+_health_lock = threading.Lock()
+_health_cache: dict[str, Any] = {"t": 0.0, "ok": False}
+
+_DEVANAGARI_DIGITS = str.maketrans("0123456789", "०१२३४५६७८९")
+
+
+# ---------------------------------------------------------------------------
+# Ollama plumbing
+# ---------------------------------------------------------------------------
+
+def _client(timeout: float) -> httpx.Client:
+    return httpx.Client(base_url=settings.OLLAMA_URL.rstrip("/"), timeout=timeout, transport=_transport)
+
+
+def reset_cache() -> None:
+    with _health_lock:
+        _health_cache.update(t=0.0, ok=False)
+
+
+def _mark(ok: bool) -> None:
+    with _health_lock:
+        _health_cache.update(t=time.monotonic(), ok=ok)
+
+
+def _model_listed(tags: dict, wanted: str) -> bool:
+    candidates = {wanted} if ":" in wanted else {wanted, f"{wanted}:latest"}
+    for m in tags.get("models") or []:
+        if not isinstance(m, dict):
+            continue
+        if m.get("name") in candidates or m.get("model") in candidates:
+            return True
+    return False
+
+
+def llm_available(force: bool = False) -> bool:
+    """True if Ollama answers /api/tags and lists OLLAMA_MODEL. Cached for ~30 s."""
+    if not settings.LLM_ENABLED:
+        return False
+    with _health_lock:
+        fresh = time.monotonic() - _health_cache["t"] < HEALTH_TTL_SEC and _health_cache["t"] > 0
+        if fresh and not force:
+            return bool(_health_cache["ok"])
+    ok = False
+    try:
+        with _client(HEALTH_TIMEOUT_SEC) as c:
+            r = c.get("/api/tags")
+            ok = r.status_code == 200 and _model_listed(r.json(), settings.OLLAMA_MODEL)
+    except Exception as e:  # noqa: BLE001
+        log.debug("Ollama probe failed: %s", e)
+        ok = False
+    _mark(ok)
+    return ok
+
+
+def ollama_generate(prompt: str, temperature: float = 0.2, num_predict: int = 160,
+                    system: str | None = None) -> str | None:
+    """One non-streaming generation. Returns None on ANY failure (never raises)."""
+    if not llm_available():
+        return None
+    payload: dict[str, Any] = {
+        "model": settings.OLLAMA_MODEL,
+        "prompt": prompt,
+        "stream": False,
+        "options": {"temperature": temperature, "num_predict": num_predict},
+    }
+    if system:
+        payload["system"] = system
+    try:
+        with _client(settings.LLM_TIMEOUT_SEC) as c:
+            r = c.post("/api/generate", json=payload)
+            r.raise_for_status()
+            text = r.json().get("response")
+            return text if isinstance(text, str) else None
+    except Exception as e:  # noqa: BLE001 — timeout, connection, bad JSON...
+        log.info("Ollama generate failed (%s); using template", type(e).__name__)
+        _mark(False)  # don't wait LLM_TIMEOUT_SEC again for the next ~30 s
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
+
+_LATIN_RUN = re.compile(r"[A-Za-z]+(?:[\s,.'’-]+[A-Za-z]+){2,}")
+
+
+def clean_llm_text(text: str) -> str:
+    t = text.strip()
+    t = re.sub(r"^(?:\*\*)?(?:feedback|response|उत्तर|जवाब)\s*[:：]\s*", "", t, flags=re.I)
+    t = t.strip().strip('"“”\'`').strip()
+    t = re.sub(r"[*_#`]+", "", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def contains_number(text: str, n: int) -> bool:
+    for form in {str(n), str(n).translate(_DEVANAGARI_DIGITS)}:
+        if re.search(rf"(?<![0-9०-९]){re.escape(form)}(?![0-9०-९])", text):
+            return True
+    return False
+
+
+def devanagari_ratio(text: str) -> float:
+    deva = other = 0
+    for ch in text:
+        cp = ord(ch)
+        if 0x0900 <= cp <= 0x097F:
+            if ch in "।॥" or "०" <= ch <= "९":
+                continue
+            deva += 1
+        elif ch.isalpha():
+            other += 1
+    letters = deva + other
+    return deva / letters if letters else 0.0
+
+
+def is_valid_hindi(text: str, required_number: int | None, max_words: int = MAX_WORDS) -> bool:
+    if not text or not text.strip():
+        return False
+    if required_number is not None and not contains_number(text, required_number):
+        return False
+    if devanagari_ratio(text) < 0.7:
+        return False
+    if len(text.split()) > max_words:
+        return False
+    if _LATIN_RUN.search(text):
+        return False
+    return True
+
+
+def _llm_or_none(prompt: str, required_number: int | None) -> str | None:
+    raw = ollama_generate(prompt, system=_SYSTEM)
+    if raw is None:
+        return None
+    text = clean_llm_text(raw)
+    if is_valid_hindi(text, required_number):
+        return text
+    log.info("LLM feedback rejected by validation; using template")
+    return None
+
+
+_SYSTEM = (
+    "You write short spoken messages in very simple Hindi (Devanagari script only) for a "
+    "parent in India who cannot read. You are warm and encouraging and never shame the child. "
+    "You never invent or change numbers; you only use the numbers you are given."
+)
+
+
+# ---------------------------------------------------------------------------
+# Attempt feedback
+# ---------------------------------------------------------------------------
+
+def _quote_words(words: list[str]) -> str:
+    return " और ".join(f"'{w}'" for w in words)
+
+
+def _difficult_sentence(words: list[str]) -> str:
+    words = [w for w in words if w][:2]
+    if not words:
+        return "कोई भी शब्द मुश्किल नहीं लगा।"
+    if len(words) == 1:
+        return f"{_quote_words(words)} में थोड़ी दिक्कत हुई। कल इसे फिर पढ़ेंगे।"
+    return f"{_quote_words(words)} में थोड़ी दिक्कत हुई। कल इन्हें फिर पढ़ेंगे।"
+
+
+def _change_sentence(change_vs_last: int | None) -> str:
+    if change_vs_last is None:
+        return "यह पहली कोशिश थी, बहुत अच्छी शुरुआत!"
+    if change_vs_last > 0:
+        return f"पिछली बार से {change_vs_last} ज़्यादा, शाबाश!"
+    if change_vs_last == 0:
+        return "पिछली बार जितने ही, अच्छी कोशिश!"
+    return "पिछली बार से थोड़े कम, कोई बात नहीं। रोज़ पढ़ने से और अच्छा होगा।"
+
+
+def template_feedback(name: str, cwpm: int, change_vs_last: int | None,
+                      difficult_words: list[str], band: str, streak_days: int = 0,
+                      correct: int | None = None) -> str:
+    name = (name or "").strip() or "बच्चे"
+    if cwpm <= 0 or correct == 0:
+        return (f"आज {name} की आवाज़ ठीक से सुनाई नहीं दी। कोई बात नहीं! "
+                f"चलिए, एक बार फिर से ज़ोर से पढ़ते हैं।")
+    parts = [f"आज {name} ने {cwpm} शब्द प्रति मिनट सही पढ़े।", _change_sentence(change_vs_last)]
+    if band == "green":
+        parts.append("बहुत बढ़िया, पढ़ाई बहुत अच्छी चल रही है!")
+    if streak_days >= 3:
+        parts.append(f"{streak_days} दिन से लगातार पढ़ाई हो रही है!")
+    parts.append(_difficult_sentence(difficult_words))
+    return " ".join(parts)
+
+
+def _attempt_prompt(name: str, cwpm: int, change_vs_last: int | None, difficult_words: list[str],
+                    band: str, streak_days: int) -> str:
+    if change_vs_last is None:
+        change = "This is the child's first reading (no previous score)."
+    elif change_vs_last > 0:
+        change = f"{change_vs_last} more correct words per minute than last time (improved)."
+    elif change_vs_last == 0:
+        change = "Same score as last time."
+    else:
+        change = f"{-change_vs_last} fewer correct words per minute than last time (a small dip; be gentle)."
+    words = ", ".join(difficult_words[:3]) if difficult_words else "none"
+    band_hi = {"green": "very good (green)", "yellow": "getting there (yellow)",
+               "red": "needs more practice (red)"}.get(band, band)
+    return (
+        "Write feedback for the parent about today's reading.\n"
+        f"- Child's name: {name}\n"
+        f"- Correct words per minute (CWPM) today: {cwpm}\n"
+        f"- Change vs last time: {change}\n"
+        f"- Words the child found difficult: {words}\n"
+        f"- Level: {band_hi}\n"
+        f"- Days in a row of practice: {streak_days}\n\n"
+        "Rules:\n"
+        "- 2 or 3 short, warm sentences in very simple Hindi, Devanagari script only, no English.\n"
+        "- At most 40 words.\n"
+        f"- You MUST say the number {cwpm} exactly, as 'शब्द प्रति मिनट'.\n"
+        "- Mention up to 2 difficult words in quotes and say we will practise them tomorrow.\n"
+        "- Encouraging, never shaming. Do not invent any other numbers.\n"
+        "- Output only the message, nothing else."
+    )
+
+
+def attempt_feedback_hi(name: str, cwpm: int, change_vs_last: int | None,
+                        difficult_words: list[str], band: str, streak_days: int = 0,
+                        correct: int | None = None) -> tuple[str, str]:
+    """Return (text, "llm"|"template") feedback for one reading attempt."""
+    difficult_words = list(difficult_words or [])
+    if cwpm > 0 and correct != 0:
+        try:
+            text = _llm_or_none(
+                _attempt_prompt(name, cwpm, change_vs_last, difficult_words, band, streak_days), cwpm)
+        except Exception:  # noqa: BLE001
+            text = None
+        if text:
+            return text, "llm"
+    return template_feedback(name, cwpm, change_vs_last, difficult_words, band, streak_days, correct), "template"
+
+
+# ---------------------------------------------------------------------------
+# Weekly summary
+# ---------------------------------------------------------------------------
+
+def _int(stats: dict, key: str) -> int:
+    try:
+        return int(stats.get(key) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def template_weekly(name: str, weekly_stats: dict, streak_days: int,
+                    top_difficult_words: Iterable[str]) -> str:
+    name = (name or "").strip() or "बच्चे"
+    count = _int(weekly_stats, "count")
+    if count == 0:
+        return (f"इस हफ़्ते {name} ने अभी पढ़ना शुरू नहीं किया है। "
+                f"चलिए, आज एक छोटी कहानी से शुरुआत करते हैं!")
+    days = max(_int(weekly_stats, "days_practised"), 1)
+    avg, best = _int(weekly_stats, "avg_cwpm"), _int(weekly_stats, "best_cwpm")
+    if best <= 0:
+        return (f"इस हफ़्ते {name} ने {days} दिन पढ़ने की कोशिश की, शाबाश! "
+                f"चलिए, रोज़ थोड़ा-थोड़ा ज़ोर से पढ़ते हैं।")
+    first, last = _int(weekly_stats, "first_cwpm"), _int(weekly_stats, "last_cwpm")
+    parts = [
+        f"इस हफ़्ते {name} ने {days} दिन पढ़ाई की।",
+        f"औसतन {avg} शब्द प्रति मिनट सही पढ़े, सबसे अच्छा {best} रहा।",
+    ]
+    if count >= 2 and last > first:
+        parts.append(f"हफ़्ते की शुरुआत से {last - first} ज़्यादा, शाबाश!")
+    elif count >= 2 and last == first:
+        parts.append("रफ़्तार एक जैसी रही, अच्छी कोशिश!")
+    elif count >= 2:
+        parts.append("कोई बात नहीं, रोज़ थोड़ा पढ़ने से रफ़्तार बढ़ेगी।")
+    if streak_days >= 2:
+        parts.append(f"{streak_days} दिन से लगातार पढ़ाई हो रही है!")
+    words = [w for w in top_difficult_words if w][:2]
+    if words:
+        parts.append(f"{_quote_words(words)} का अभ्यास करते रहिए।")
+    else:
+        parts.append("ऐसे ही रोज़ पढ़ते रहिए।")
+    return " ".join(parts)
+
+
+def _weekly_prompt(name: str, weekly_stats: dict, streak_days: int, words: list[str]) -> str:
+    return (
+        "Write a short weekly summary for the parent about their child's reading this week.\n"
+        f"- Child's name: {name}\n"
+        f"- Readings this week: {_int(weekly_stats, 'count')}\n"
+        f"- Days practised this week: {_int(weekly_stats, 'days_practised')}\n"
+        f"- Average correct words per minute: {_int(weekly_stats, 'avg_cwpm')}\n"
+        f"- Best correct words per minute: {_int(weekly_stats, 'best_cwpm')}\n"
+        f"- First reading of the week: {_int(weekly_stats, 'first_cwpm')}, "
+        f"latest: {_int(weekly_stats, 'last_cwpm')}\n"
+        f"- Days in a row of practice: {streak_days}\n"
+        f"- Words to keep practising: {', '.join(words) if words else 'none'}\n\n"
+        "Rules:\n"
+        "- 2 or 3 short, warm sentences in very simple Hindi, Devanagari script only, no English.\n"
+        "- At most 45 words.\n"
+        f"- You MUST say the average number {_int(weekly_stats, 'avg_cwpm')} exactly.\n"
+        "- Encouraging, never shaming. Do not invent any other numbers.\n"
+        "- Output only the message, nothing else."
+    )
+
+
+def weekly_summary_hi(name: str, weekly_stats: dict, streak_days: int,
+                      top_difficult_words: Iterable[str]) -> tuple[str, str]:
+    words = [w for w in (top_difficult_words or []) if w][:3]
+    if _int(weekly_stats or {}, "count") > 0 and _int(weekly_stats, "best_cwpm") > 0:
+        try:
+            text = _llm_or_none(_weekly_prompt(name, weekly_stats, streak_days, words),
+                                _int(weekly_stats, "avg_cwpm"))
+        except Exception:  # noqa: BLE001
+            text = None
+        if text:
+            return text, "llm"
+    return template_weekly(name, weekly_stats or {}, streak_days, words), "template"

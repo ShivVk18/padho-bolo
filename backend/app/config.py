@@ -1,0 +1,64 @@
+"""Runtime configuration (Agent 2).
+
+Every value has a safe default, so the app runs with NO .env file, API keys or
+secrets. Any field can be overridden with an environment variable of the same
+name, e.g. ``WHISPER_MODEL=base uvicorn app.main:app``.
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+VERSION = "0.1.0"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=None, extra="ignore", case_sensitive=True)
+
+    # --- Speech recognition (faster-whisper) ---------------------------------
+    # WHISPER_MODEL is either a faster-whisper model size/name ("tiny", "base",
+    # "small", "medium", "large-v3", or a Hugging Face repo id) OR a local path
+    # to a CTranslate2 model directory. To use a Hindi-tuned IndicWhisper
+    # checkpoint (AI4Bharat Vistaar), convert it once with
+    #   ct2-transformers-converter --model <hf-checkpoint> --output_dir ./models/indicwhisper-hi \
+    #       --copy_files tokenizer.json preprocessor_config.json --quantization int8
+    # and set WHISPER_MODEL=./models/indicwhisper-hi
+    WHISPER_MODEL: str = "small"
+    WHISPER_DEVICE: str = "cpu"
+    WHISPER_COMPUTE: str = "int8"
+    WHISPER_DOWNLOAD_ROOT: Optional[str] = None  # optional model cache dir
+    ASR_PRELOAD: bool = True  # load Whisper in the background at startup (tests set False)
+
+    # --- Optional local LLM (Ollama) ------------------------------------------
+    OLLAMA_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "qwen2.5:3b"
+    LLM_ENABLED: bool = True
+    LLM_TIMEOUT_SEC: float = 8.0
+
+    # --- Storage ----------------------------------------------------------------
+    DATABASE_URL: str = "sqlite:///./data/padho.db"
+
+    # --- HTTP -------------------------------------------------------------------
+    # Comma-separated list of allowed origins, or "*".
+    CORS_ORIGINS: str = "*"
+
+    # --- Audio limits -----------------------------------------------------------
+    MAX_AUDIO_SEC: float = 90.0
+    MAX_AUDIO_BYTES: int = 10 * 1024 * 1024
+
+    VERSION: str = VERSION
+
+    @field_validator("WHISPER_DOWNLOAD_ROOT", mode="before")
+    @classmethod
+    def _empty_to_none(cls, v):
+        return v or None
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        items = [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        return items or ["*"]
+
+
+settings = Settings()
