@@ -6,7 +6,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 backend/data/
-data/
+/data/
 *.db
 .DS_Store
 coverage/
