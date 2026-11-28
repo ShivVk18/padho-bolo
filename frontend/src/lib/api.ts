@@ -9,7 +9,7 @@ import type {
   Progress,
 } from "@contracts/types";
 
-export const API_BASE: string = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
+export const API_BASE: string = (import.meta.env.VITE_API_URL as string | undefined) || "/api";
 
 /** Error thrown for any failed request. `status` 0 means the backend was unreachable / timed out. */
 export class ApiClientError extends Error {
