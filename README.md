@@ -110,7 +110,7 @@ Every variable is optional and has a safe default.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `WHISPER_MODEL` | `small` | faster-whisper model size/name, Hugging Face repo id, or a local CTranslate2 directory |
+| `WHISPER_MODEL` | `small` | faster-whisper model size/name, Hugging Face repo id, or a local CTranslate2 directory. Use `small` or larger: in our tests `tiny`/`base` wrote Hindi in Urdu script or translated it to English |
 | `WHISPER_DEVICE` | `cpu` | `cpu` or `cuda` |
 | `WHISPER_COMPUTE` | `int8` | CTranslate2 compute type (`int8`, `int8_float16`, `float16`, …) |
 | `OLLAMA_URL` | `http://localhost:11434` (`http://ollama:11434` in Docker) | Optional local LLM endpoint |

@@ -62,6 +62,7 @@ LongPause  { before_word: string, gap_sec: float }
 400 → Error code "audio_too_large" | "audio_too_long" | "audio_invalid" | "no_speech"
 404 → Error code "child_not_found" | "passage_not_found"
 503 → Error code "asr_loading"   (Whisper still loading)
+      | "asr_error"                (Whisper failed to load; health reports whisper "error")
 ```
 `no_speech` is NOT used for an empty transcript — an empty transcript returns 200 with
 all words `skipped` and cwpm 0 (the frontend then asks the child to try again).
@@ -82,7 +83,9 @@ AttemptSummary { attempt_id: int, started_at: string (ISO-8601 UTC), cwpm: int, 
 ```
 
 ## Errors
-Every non-2xx response (including FastAPI validation errors → 422 code "invalid_request"):
+Every non-2xx response (including FastAPI validation errors → 422 code "invalid_request",
+unknown routes → 404 "not_found", wrong method → 405 "method_not_allowed",
+unhandled errors → 500 "internal_error"):
 ```
 { "error": { "code": string, "message_hi": string, "message_en": string } }
 ```
