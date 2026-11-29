@@ -3,6 +3,7 @@ import { learnEn } from "./areas/learn";
 import { shellEn } from "./areas/shell";
 import { voiceEn } from "./areas/voice";
 import { webEn } from "./areas/web";
+import { accountEn } from "./areas/account";
 import type { baseHi, Messages } from "./hi";
 
 const baseEn: Record<keyof typeof baseHi, string> = {
@@ -121,4 +122,4 @@ const baseEn: Record<keyof typeof baseHi, string> = {
   readingIn: "Reading in {lang}",
 };
 
-export const en: Messages = { ...baseEn, ...shellEn, ...voiceEn, ...learnEn, ...dashEn, ...webEn };
+export const en: Messages = { ...baseEn, ...shellEn, ...voiceEn, ...learnEn, ...dashEn, ...webEn, ...accountEn };

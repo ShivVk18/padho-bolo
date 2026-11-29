@@ -43,6 +43,11 @@ test("first run with no server at all still reaches home", async ({ page }) => {
   await setup.getByRole("button", { name: /कक्षा 1/ }).click();
   await setup.getByRole("radio", { name: /हिंदी/ }).first().click();
   await setup.locator(".grid button").first().click();
+  // first child → onboarding (works offline too)
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.getByRole("button", { name: "बाद में जाँचूँगी" }).click();
+  await page.getByRole("button", { name: /आगे/ }).click();
+  await page.getByRole("button", { name: /घर जाएँ/ }).click();
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId("bottom-nav").getByRole("link", { name: "सेटिंग" }).click();
   await expect(page.getByTestId("connection-pill")).toHaveAttribute("data-connection", "offline");

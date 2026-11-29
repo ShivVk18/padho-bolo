@@ -61,6 +61,8 @@ function state(over: Partial<AppState> = {}): AppState {
     result,
     setResult: () => {},
     deleteAll: async () => {},
+    user: null,
+    logout: async () => {},
     hindiVoice: true,
     say: vi.fn(async () => {}),
     ...over,

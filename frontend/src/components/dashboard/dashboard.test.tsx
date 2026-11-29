@@ -53,6 +53,8 @@ function state(over: Record<string, unknown> = {}): AppState {
     result: null,
     setResult: () => {},
     deleteAll: vi.fn(async () => {}),
+    user: null,
+    logout: async () => {},
     hindiVoice: true,
     say: vi.fn(async () => {}),
     ...over,

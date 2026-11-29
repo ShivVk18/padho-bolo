@@ -1,22 +1,26 @@
-// First run, end to end on a 360×800 phone: consent → setup → home → read (live) → result → back →
+// First run, end to end on a 360×800 phone: landing → register → consent → setup → onboarding → home → read (live) → result → back →
 // dashboard → practice → settings. Backend runs with ASR_MOCK=1 (scripted, deterministic transcripts).
 import { expect, test } from "@playwright/test";
-import { bottomNav, deleteAllChildren } from "./helpers";
+import { bottomNav } from "./helpers";
 
-test.beforeAll(async ({ request }) => {
-  await deleteAllChildren(request);
-});
-
-test("first run → read → result → dashboard → practice → settings", async ({ page }) => {
-  await test.step("landing page → 'Try the demo' → consent on /welcome", async () => {
+test("first run → register → read → result → dashboard → practice → settings", async ({ page }) => {
+  await test.step("landing page → 'Try the demo' → create an account", async () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/reading coach/i);
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Try the demo" }).click();
+    await expect(page).toHaveURL(/\/register$/);
+    await page.getByLabel("आपका नाम").fill("सुनीता");
+    await page.getByLabel("फ़ोन नंबर या ईमेल").fill(`first-run-${Date.now()}@example.org`);
+    await page.getByLabel("पासवर्ड").fill("first-run-pass-1");
+    await page.getByRole("button", { name: /खाता बनाएँ/ }).click();
+  });
+
+  await test.step("consent on /welcome", async () => {
     await expect(page).toHaveURL(/\/welcome$/);
     await page.getByRole("button", { name: /ठीक है, शुरू करें/ }).click();
   });
 
-  await test.step("setup a child", async () => {
+  await test.step("setup a child → onboarding (mic check, tour) → home", async () => {
     await expect(page).toHaveURL(/\/setup$/);
     const setup = page.getByTestId("setup");
     await setup.getByRole("textbox").fill("रिया");
@@ -25,6 +29,13 @@ test("first run → read → result → dashboard → practice → settings", as
     await setup.getByRole("radio", { name: /हिंदी/ }).first().click();
     // avatar grid: any avatar finishes setup
     await setup.locator(".grid button").first().click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByTestId("onb-mic")).toBeVisible();
+    await page.getByRole("button", { name: "बाद में जाँचूँगी" }).click(); // the fake mic is a quiet tone
+    await expect(page.getByTestId("onb-tour")).toBeVisible();
+    await page.getByRole("button", { name: /आगे/ }).click();
+    await expect(page.getByTestId("onb-done")).toBeVisible();
+    await page.getByRole("button", { name: /घर जाएँ/ }).click();
     await expect(page).toHaveURL(/\/home$/);
   });
 

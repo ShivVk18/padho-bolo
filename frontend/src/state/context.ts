@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { AssessResult, Child, ChildCreate, Passage, ReadingLanguage } from "@contracts/types";
+import type { User, AssessResult, Child, ChildCreate, Passage, ReadingLanguage } from "@contracts/types";
 import type { HealthState } from "@/lib/api";
 import type { AppMode, Connection } from "@/lib/mode";
 import type { Prefs } from "@/lib/prefs";
@@ -35,6 +35,10 @@ export interface AppState {
   result: AssessResult | null;
   setResult: (r: AssessResult | null) => void;
   deleteAll: () => Promise<void>;
+  /** v4: the logged-in parent (null when logged out, offline-only or in demo) */
+  user: User | null;
+  /** v4: end the session and forget this parent's data on this device */
+  logout: () => Promise<void>;
   hindiVoice: boolean | null;
   /** speak in the current UI language at the current rate (cancels previous speech) */
   say: (text: string) => Promise<void>;

@@ -36,7 +36,7 @@ const STEP_Q = ["setupNameQ", "setupGradeQ", "setupLangQ", "setupAvatarQ"] as co
 
 export default function Setup() {
   const { t } = useI18n();
-  const { addChild } = useApp();
+  const { addChild, children } = useApp();
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const [step, setStep] = useState(0);
@@ -55,8 +55,10 @@ export default function Setup() {
     setSaving(true);
     setError(false);
     try {
+      const first = (children?.length ?? 0) === 0;
       await addChild({ name: name.trim(), grade, avatar, reading_language: readingLang ?? "hi" });
-      navigate("/home", { replace: true });
+      // v4: the very first child → onboarding (mic check + quick tour); later children go straight home.
+      navigate(first ? "/onboarding" : "/home", { replace: true });
     } catch {
       setError(true);
       setSaving(false);

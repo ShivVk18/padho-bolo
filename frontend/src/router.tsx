@@ -16,6 +16,8 @@ import Result from "@/pages/Result";
 import Settings from "@/pages/Settings";
 import Setup from "@/pages/Setup";
 import Welcome from "@/pages/Welcome";
+import Onboarding from "@/pages/Onboarding";
+import { LoginPage, RegisterPage } from "@/pages/Account";
 
 const errorElement = <RouteError />;
 
@@ -38,7 +40,10 @@ export const routes: RouteObject[] = [
       { index: true, element: <LandingOrDemo landing={<LazyLanding />} />, errorElement },
       // `/start`: smart entry into the app — no consent → /welcome; no child → /setup; else /home.
       { path: "start", element: <IndexRedirect />, errorElement },
+      { path: "register", element: <RegisterPage />, errorElement },
+      { path: "login", element: <LoginPage />, errorElement },
       screen("welcome", <Welcome />, { guard: false }),
+      screen("onboarding", <Onboarding />),
       screen("setup", <Setup />, { needChild: false }),
       screen("children", <Children />, { needChild: false }),
       screen("home", <Home />),

@@ -33,7 +33,8 @@ export default defineConfig({
     permissions: ["microphone"],
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
+    // --mute-audio: the app speaks every screen aloud; tests must not talk through the developer's speakers.
+    launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--mute-audio"] },
   },
   projects: [{ name: "mobile-chromium" }],
   webServer: [

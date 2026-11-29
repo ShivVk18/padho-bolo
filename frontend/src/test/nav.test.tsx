@@ -9,6 +9,7 @@ import { RouteError as ErrorBoundaryProbe } from "@/components/shell/RouteError"
 import { useBackGuard } from "@/components/shell/useBackGuard";
 import { CHILDREN_CACHE_KEY, savePrefs, DEFAULT_PREFS } from "@/lib/prefs";
 import { AppProvider } from "@/state/AppProvider";
+import { useAuth } from "@/lib/auth";
 import { useApp } from "@/state/context";
 import { testHealth } from "./fixtures";
 import { controlledPoll, fixedPoll, renderApp, testQueryClient } from "./renderApp";
@@ -18,6 +19,8 @@ const online = { kind: "ok", health: testHealth() } as const;
 
 function consent(childId?: number) {
   savePrefs({ ...DEFAULT_PREFS, consent: true, childId: childId ? { server: childId } : {} });
+  // v4: a logged-in parent (the server requires one)
+  useAuth.getState().setAuth("test-token", { id: 1, name: "माँ", login: "parent@example.org", created_at: "2026-11-28T00:00:00Z" });
 }
 function cacheChildren(list: Child[]) {
   window.localStorage.setItem(CHILDREN_CACHE_KEY, JSON.stringify(list));

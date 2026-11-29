@@ -1,6 +1,6 @@
 // The landing page is the front door at `/` and must never disappear behind the app shell again.
 import { expect, test } from "@playwright/test";
-import { givePrefs, seedChild } from "./helpers";
+import { givePrefs, newParent, seedChild } from "./helpers";
 
 const APP_CHROME = ["sidebar", "icon-rail", "top-bar", "bottom-nav"];
 
@@ -20,21 +20,26 @@ for (const viewport of [
   });
 }
 
-test("'Try the demo' enters the app per state: /welcome → (consented, no child) /setup → (child) /home", async ({ page, request }) => {
+test("'Try the demo' enters the app per state: /register → /welcome → /setup → /home", async ({ page, request }) => {
   const cta = () => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Try the demo" });
-  // fresh visitor
+  // fresh visitor (not logged in) → create an account
+  await page.goto("/");
+  await cta().click();
+  await expect(page).toHaveURL(/\/register$/);
+  // logged in, no consent yet → /welcome
+  const who = await newParent(request);
+  const auth = JSON.stringify({ token: who.token, user: who.user });
+  await page.evaluate((a) => localStorage.setItem("padho-bolo:auth", a), auth);
   await page.goto("/");
   await cta().click();
   await expect(page).toHaveURL(/\/welcome$/);
-  // consent given, no child yet
+  // consent given, no child yet → /setup
   await page.evaluate(() => localStorage.setItem("padho-bolo:prefs", JSON.stringify({ lang: "hi", rate: 1, consent: true, childId: {} })));
-  const res = await request.get(`http://127.0.0.1:${process.env.E2E_BACKEND_PORT ?? 8104}/api/children`);
-  for (const c of (await res.json()) as { id: number }[]) await request.delete(`http://127.0.0.1:${process.env.E2E_BACKEND_PORT ?? 8104}/api/children/${c.id}`);
   await page.goto("/");
   await cta().click();
   await expect(page).toHaveURL(/\/setup$/);
-  // with a child
-  const { childId } = await seedChild(request, "तारा", false);
+  // with a child → /home
+  const { childId } = await seedChild(request, "तारा", false, who);
   await page.evaluate((id) => localStorage.setItem("padho-bolo:prefs", JSON.stringify({ lang: "hi", rate: 1, consent: true, childId: { server: id } })), childId);
   await page.goto("/");
   await cta().click();

@@ -13,7 +13,7 @@ import { useApp } from "@/state/context";
 
 export default function Settings() {
   const { t } = useI18n();
-  const { prefs, updatePrefs, demo, exitDemo, say, mode, child, children } = useApp();
+  const { prefs, updatePrefs, demo, exitDemo, say, mode, child, children, user, logout } = useApp();
   const navigate = useNavigate();
   const spoken = t("settingsSpeak");
   useScreenMeta({ title: t("settings"), speak: spoken });
@@ -64,6 +64,26 @@ export default function Settings() {
           {t("testVoice")}
         </Pill>
       </section>
+
+      {user && (
+        <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6" data-testid="settings-account">
+          <h2 className="font-heading text-xl font-semibold">👤 {t("acc_section")}</h2>
+          <p className="font-heading text-lg">{t("acc_signed_in_as", { name: user.name, login: user.login })}</p>
+          <Pill
+            tone="soft"
+            className="self-start"
+            icon={<span aria-hidden="true">🚪</span>}
+            onClick={async () => {
+              await logout();
+              void say(t("acc_logout_speak"));
+              navigate("/login", { replace: true });
+            }}
+            data-testid="logout"
+          >
+            {t("acc_logout")}
+          </Pill>
+        </section>
+      )}
 
       {children && children.length > 0 && (
         <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6" data-testid="settings-children">

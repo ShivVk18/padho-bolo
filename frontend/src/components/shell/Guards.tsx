@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
 import { isDemoUrl } from "@/lib/mode";
 import { Owl } from "@/components/decor";
 import { useI18n } from "@/i18n";
@@ -15,10 +16,18 @@ export function Splash() {
   );
 }
 
-/** `/start`: no consent → /welcome; no child → /setup; else /home (always replace). */
+/** v4: a parent must be logged in to use the server. Offline (no server) the app still works on this
+ *  device without an account; demo needs nothing. */
+function needsLogin(demo: boolean, connection: string, token: string | null): boolean {
+  return !demo && connection !== "offline" && !token;
+}
+
+/** `/start`: not logged in → /register; no consent → /welcome; no child → /setup; else /home (replace). */
 export function IndexRedirect() {
-  const { mode, prefs, demo, children, child } = useApp();
+  const { mode, prefs, demo, children, child, connection } = useApp();
+  const token = useAuth((s) => s.token);
   if (mode === "checking") return <Splash />;
+  if (needsLogin(demo, connection, token)) return <Navigate to="/register" replace />;
   if (!demo && !prefs.consent) return <Navigate to="/welcome" replace />;
   if (children === null) return <Splash />;
   if (!child) return <Navigate to="/setup" replace />;
@@ -27,8 +36,11 @@ export function IndexRedirect() {
 
 /** Route guard: consent first (except demo), then (optionally) a selected child. */
 export function RequireApp({ children: content, needChild = true }: { children: ReactNode; needChild?: boolean }) {
-  const { mode, prefs, demo, children, child } = useApp();
+  const { mode, prefs, demo, children, child, connection } = useApp();
+  const token = useAuth((s) => s.token);
+  const { pathname, search } = useLocation();
   if (mode === "checking" && children === null) return <Splash />;
+  if (needsLogin(demo, connection, token)) return <Navigate to="/login" replace state={{ next: pathname + search }} />;
   if (!demo && !prefs.consent) return <Navigate to="/welcome" replace />;
   if (!needChild) return <>{content}</>;
   if (children === null) return <Splash />;

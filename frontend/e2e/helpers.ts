@@ -29,19 +29,46 @@ export interface Seeded {
   attemptId: number;
 }
 
-export async function deleteAllChildren(request: APIRequestContext): Promise<void> {
-  const res = await request.get(`${API_URL}/children`);
-  for (const c of (await res.json()) as { id: number }[]) await request.delete(`${API_URL}/children/${c.id}`);
+export interface Parent {
+  token: string;
+  user: { id: number; name: string; login: string; created_at: string };
 }
 
-/** Creates a child and (optionally) one scored attempt through the real API (ASR_MOCK). */
-export async function seedChild(request: APIRequestContext, name = "आरव", withAttempt = true): Promise<Seeded> {
-  const c = await request.post(`${API_URL}/children`, { data: { name, grade: 2, avatar: "lion", reading_language: "hi" } });
+/** v4 accounts: register a brand-new parent through the API. */
+export async function newParent(request: APIRequestContext, name = "ई2ई माँ"): Promise<Parent> {
+  const login = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.org`;
+  const r = await request.post(`${API_URL}/auth/register`, { data: { name, login, password: "e2e-password-1" } });
+  expect(r.ok(), await r.text()).toBeTruthy();
+  return (await r.json()) as Parent;
+}
+
+let shared: Promise<Parent> | null = null;
+/** One parent shared by the specs in this worker (their children never collide with other parents'). */
+export function parent(request: APIRequestContext): Promise<Parent> {
+  shared ??= newParent(request, "टेस्ट माँ");
+  return shared;
+}
+
+export async function authHeaders(request: APIRequestContext, who?: Parent): Promise<Record<string, string>> {
+  return { Authorization: `Bearer ${(who ?? (await parent(request))).token}` };
+}
+
+export async function deleteAllChildren(request: APIRequestContext, who?: Parent): Promise<void> {
+  const headers = await authHeaders(request, who);
+  const res = await request.get(`${API_URL}/children`, { headers });
+  for (const c of (await res.json()) as { id: number }[]) await request.delete(`${API_URL}/children/${c.id}`, { headers });
+}
+
+/** Creates a child (owned by the shared parent) and optionally one scored attempt through the real API (ASR_MOCK). */
+export async function seedChild(request: APIRequestContext, name = "आरव", withAttempt = true, who?: Parent): Promise<Seeded> {
+  const headers = await authHeaders(request, who);
+  const c = await request.post(`${API_URL}/children`, { data: { name, grade: 2, avatar: "lion", reading_language: "hi" }, headers });
   expect(c.ok()).toBeTruthy();
   const child = (await c.json()) as { id: number };
   if (!withAttempt) return { childId: child.id, attemptId: 0 };
-  const p = (await (await request.get(`${API_URL}/passages/next?child_id=${child.id}`)).json()) as { id: number };
+  const p = (await (await request.get(`${API_URL}/passages/next?child_id=${child.id}`, { headers })).json()) as { id: number };
   const r = await request.post(`${API_URL}/assess`, {
+    headers,
     multipart: {
       child_id: String(child.id),
       passage_id: String(p.id),
@@ -53,14 +80,16 @@ export async function seedChild(request: APIRequestContext, name = "आरव", 
   return { childId: child.id, attemptId: a.attempt_id };
 }
 
-/** Consent given + the child selected, before the app loads (prefs live in localStorage). */
-export async function givePrefs(page: Page, childId?: number): Promise<void> {
+/** Logged in as the shared parent (or `who`), consent given, the child selected — before the app loads. */
+export async function givePrefs(page: Page, childId?: number, who?: Parent | null): Promise<void> {
+  const session = who === null ? null : (who ?? (await parent(page.request)));
   await page.addInitScript(
-    ([id]) => {
+    ([id, auth]) => {
       const prefs = { lang: "hi", rate: 1, consent: true, childId: id ? { server: id, local: id } : {} };
       window.localStorage.setItem("padho-bolo:prefs", JSON.stringify(prefs));
+      if (auth) window.localStorage.setItem("padho-bolo:auth", auth);
     },
-    [childId ?? 0],
+    [childId ?? 0, session ? JSON.stringify({ token: session.token, user: session.user }) : ""] as const,
   );
 }
 

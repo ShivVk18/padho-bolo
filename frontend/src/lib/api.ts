@@ -4,6 +4,8 @@ import type {
   AssessResult,
   AttemptDetail,
   AttemptImport,
+  AuthResponse,
+  User,
   Child,
   ChildCreate,
   ChildUpdate,
@@ -17,6 +19,8 @@ import type {
   Progress,
   ReadingLanguage,
 } from "@contracts/types";
+
+import { authToken, useAuth } from "./auth";
 
 export const API_BASE: string = (import.meta.env.VITE_API_URL as string | undefined) || "/api";
 
@@ -70,6 +74,8 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   opts.signal?.addEventListener("abort", onOuterAbort);
 
   const headers: Record<string, string> = { Accept: "application/json" };
+  const token = authToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   let body = opts.body ?? null;
   if (opts.json !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -108,6 +114,8 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   if (!res.ok) {
     if (isApiError(data)) {
       const e = data.error;
+      // The session ended (expired / logged out elsewhere): forget it; the route guard sends you to /login.
+      if (res.status === 401 && e.code === "auth_required" && token) useAuth.getState().clear();
       throw new ApiClientError(res.status, e.code, e.message_hi ?? "", e.message_en ?? "");
     }
     throw new ApiClientError(res.status, "http_" + res.status, "कुछ गड़बड़ हो गई।", `Request failed (${res.status}).`);
@@ -138,6 +146,11 @@ export function wsUrl(path: string, base: string = API_BASE, loc: Pick<Location,
 }
 
 export const api = {
+  register: (body: { name: string; login: string; password: string }) =>
+    request<AuthResponse>("/auth/register", { method: "POST", json: body }),
+  login: (body: { login: string; password: string }) => request<AuthResponse>("/auth/login", { method: "POST", json: body }),
+  logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  me: () => request<User>("/auth/me"),
   health: (signal?: AbortSignal) => request<Health>("/health", { timeoutMs: 4000, signal }),
   listChildren: () => request<Child[]>("/children"),
   createChild: (c: ChildCreate) => request<Child>("/children", { method: "POST", json: c }),

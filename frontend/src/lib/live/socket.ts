@@ -1,4 +1,5 @@
 // WebSocket client for WS /api/ws/read (contracts/ws-protocol.md). No React; testable with a fake WebSocket.
+import { authToken } from "@/lib/auth";
 import type { AssessResult, WsClientMessage, WsErrorCode, WsServerMessage } from "@contracts/types";
 import { wsUrl } from "@/lib/api";
 
@@ -117,6 +118,8 @@ export class LiveSocket {
           session_id: this.opts.sessionId,
           client_attempt_id: this.opts.clientAttemptId,
         };
+        const token = authToken(); // v4: browsers can't set WS headers, so the token rides in `start`
+        if (token) start.token = token;
         ws.send(JSON.stringify(start));
       };
       ws.onmessage = (ev: MessageEvent) => {

@@ -1,4 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { QueryClientContext } from "@tanstack/react-query";
 import type { AssessResult, Child, ChildCreate, Passage, ReadingLanguage } from "@contracts/types";
 import { pollHealth, type HealthState } from "@/lib/api";
@@ -101,6 +103,15 @@ export function AppProvider({
   // the new one loads (same ids thanks to the children cache), so screens never unmount on a switch.
   const backendKind = mode === "waiting" || mode === "checking" ? null : backend.kind;
   const [reloadTick, setReloadTick] = useState(0);
+  // v4 accounts: a different parent (or logging out) means a different children list and different data.
+  const authToken = useAuth((s) => s.token);
+  const authUser = useAuth((s) => s.user);
+  const lastToken = useRef(authToken);
+  useEffect(() => {
+    if (lastToken.current === authToken) return;
+    lastToken.current = authToken;
+    queryClient?.clear();
+  }, [authToken, queryClient]);
   useEffect(() => {
     if (!backendKind) return;
     let alive = true;
@@ -111,7 +122,7 @@ export function AppProvider({
     return () => {
       alive = false;
     };
-  }, [backendKind, reloadTick]);
+  }, [backendKind, reloadTick, authToken]);
   const kids = loaded ? loaded.list : null;
   const setKids = useCallback(
     (fn: (old: Child[]) => Child[]) => {
@@ -237,6 +248,20 @@ export function AppProvider({
     queryClient?.clear();
   }, [mode, kids, prefs.lang, prefs.rate, demo, setKids, queryClient]);
 
+  /** v4: end the session on the server (best effort) and forget this parent's data on this device. */
+  const logout = useCallback(async () => {
+    speaker.cancel();
+    await api.logout().catch(() => {});
+    useAuth.getState().clear();
+    clearChildrenCache();
+    updatePrefs({ childId: {} });
+    setLoaded(null);
+    setResult(null);
+    setPassage(null);
+    setAssessing(null);
+    queryClient?.clear();
+  }, [updatePrefs, queryClient]);
+
   const say = useCallback((text: string) => speaker.speak(text, prefs.lang), [prefs.lang]);
 
   const enterDemo = useCallback(() => {
@@ -279,6 +304,8 @@ export function AppProvider({
     result,
     setResult,
     deleteAll,
+    user: authUser,
+    logout,
     hindiVoice,
     say,
   };

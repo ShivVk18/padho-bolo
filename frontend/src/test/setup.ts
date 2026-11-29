@@ -20,3 +20,7 @@ if (!("IntersectionObserver" in globalThis)) {
   }
   (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = IO;
 }
+
+// v4 accounts: never leak a logged-in parent from one test into the next.
+import { useAuth } from "@/lib/auth";
+afterEach(() => useAuth.getState().clear());

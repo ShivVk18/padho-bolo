@@ -68,7 +68,7 @@ function useRouteFocus(pathname: string) {
 }
 
 /** Narrow single-column screens (forms, one card); everything else uses the 1200px grid. */
-const NARROW = /^\/(welcome|setup|children|checking\/[^/]+)$/;
+const NARROW = /^\/(welcome|setup|children|login|register|checking\/[^/]+)$/;
 
 /** Root layout of the data router. Picks the chrome by breakpoint (see hooks/useBreakpoint):
  *  phone: top bar + content + bottom tabs · tablet: 80px icon rail · desktop: 264px sidebar + 72px top bar.
