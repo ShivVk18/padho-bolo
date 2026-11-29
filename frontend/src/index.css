@@ -56,6 +56,13 @@ a {
   outline-offset: 3px;
 }
 
+/* Headings get programmatic focus on every route change (screen readers announce the new
+   screen). They are not interactive, so never draw the ring on them. */
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 /* Confetti (Result screen, only on improvement) */
 .confetti-piece {
   position: absolute;
