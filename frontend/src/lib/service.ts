@@ -9,13 +9,16 @@ import type {
   Progress,
   ReadingLanguage,
 } from "@contracts/types";
-import { api } from "./api";
+import { api, ApiClientError } from "./api";
 import { getDb } from "./db";
 import { feedbackEn, feedbackHi, weeklySummary } from "./feedback";
 import { score } from "./scoring";
 import type { ListenResult } from "./webspeech";
 import { LOCAL_PASSAGES, pickLocalPassage } from "@/data/passages";
-import { demoChild, demoPassage, demoProgress, demoResult } from "@/data/demo";
+import { DEMO_CHECK_MS, demoChild, demoPassage, demoProgress, demoResult } from "@/data/demo";
+import { assessLocally } from "./live/offline";
+import type { AssessExtras } from "./live/reading";
+import { loadChildrenCache, saveChildrenCache } from "./prefs";
 
 /** The language the child reads (children created before v2 default to Hindi). */
 export function readingLangOf(child: Pick<Child, "reading_language"> | null | undefined): ReadingLanguage {
@@ -49,13 +52,48 @@ export interface Backend {
   progress(child: Child): Promise<Progress>;
 }
 
+/** Route ids: "123" server, "local-7" IndexedDB, "demo-1" bundled demo (contracts/routes.md). */
+export function attemptEngine(attemptId: string): Backend["kind"] {
+  if (String(attemptId).startsWith("local-")) return "local";
+  if (String(attemptId).startsWith("demo-")) return "demo";
+  return "server";
+}
+
+/** Local ids for children created offline once server children are known (avoids id clashes). */
+export const LOCAL_CHILD_ID_BASE = 1_000_000;
+
+function cacheUpsert(c: Child): void {
+  const list = loadChildrenCache();
+  const i = list.findIndex((k) => k.id === c.id);
+  if (i >= 0) list[i] = c;
+  else list.push(c);
+  saveChildrenCache(list.sort((a, b) => a.id - b.id));
+}
+
+function cacheRemove(id: number): void {
+  saveChildrenCache(loadChildrenCache().filter((k) => k.id !== id));
+}
+
 export const serverBackend: Backend = {
   kind: "server",
-  listChildren: async () => (await api.listChildren()).map(withLang),
-  createChild: async (c) => withLang(await api.createChild(c)),
-  updateChild: async (id, patch) => withLang(await api.updateChild(id, patch)),
+  listChildren: async () => {
+    const list = (await api.listChildren()).map(withLang);
+    saveChildrenCache(list);
+    return list;
+  },
+  createChild: async (c) => {
+    const child = withLang(await api.createChild(c));
+    cacheUpsert(child);
+    return child;
+  },
+  updateChild: async (id, patch) => {
+    const child = withLang(await api.updateChild(id, patch));
+    cacheUpsert(child);
+    return child;
+  },
   deleteChild: async (id) => {
     await api.deleteChild(id);
+    cacheRemove(id);
   },
   nextPassage: async (child) => {
     const p = await api.nextPassage(child.id, readingLangOf(child));
@@ -65,10 +103,17 @@ export const serverBackend: Backend = {
     const p = await api.getPassage(Number(id));
     return { ...p, level: p.level ?? 1 };
   },
-  getAttempt: async (attemptId) => api.getAttempt(Number(attemptId)),
-  assess: async ({ child, passage, audio }) => {
+  getAttempt: async (attemptId) => {
+    const engine = attemptEngine(attemptId);
+    if (engine === "local") return localBackend.getAttempt(attemptId);
+    if (engine === "demo") return demoBackend.getAttempt(attemptId);
+    return api.getAttempt(Number(attemptId));
+  },
+  // A2: upload path (WS fallback). Idempotent on client_attempt_id (contracts/api.md v3).
+  assess: async (input) => {
+    const { child, passage, audio, clientAttemptId, liveSessionId } = input as AssessInput & AssessExtras;
     if (!audio) throw new Error("audio_missing");
-    const r = await api.assess(audio, child.id, passage.id);
+    const r = await api.assess(audio, child.id, passage.id, { clientAttemptId, liveSessionId });
     const language = r.language ?? passage.language ?? "hi";
     return {
       ...r,
@@ -107,7 +152,15 @@ export function streakDays(isoDates: string[], today: Date = new Date()): number
 
 export const localBackend: Backend = {
   kind: "local",
-  listChildren: async () => (await getDb().children.orderBy("id").toArray()).map(withLang),
+  // Offline: the cached server children keep their ids (ownership.md "Offline fallback"). Dexie
+  // children are shown only if no server child was ever known, plus any made offline since then.
+  listChildren: async () => {
+    const cached = loadChildrenCache().map(withLang);
+    const mine = (await getDb().children.orderBy("id").toArray()).map(withLang);
+    if (cached.length === 0) return mine;
+    const ids = new Set(cached.map((k) => k.id));
+    return [...cached, ...mine.filter((k) => k.id >= LOCAL_CHILD_ID_BASE && !ids.has(k.id))];
+  },
   createChild: async (c) => {
     const child = {
       name: c.name.trim(),
@@ -116,13 +169,26 @@ export const localBackend: Backend = {
       reading_language: c.reading_language ?? "hi",
       created_at: new Date().toISOString(),
     };
-    const id = await getDb().children.add(child as Child);
+    const db = getDb();
+    if (loadChildrenCache().length > 0) {
+      const last = await db.children.orderBy("id").last();
+      const id = Math.max(LOCAL_CHILD_ID_BASE, (last?.id ?? 0) + 1);
+      await db.children.add({ ...child, id } as Child);
+      return { ...child, id };
+    }
+    const id = await db.children.add(child as Child);
     return { ...child, id: id as number };
   },
   updateChild: async (id, patch) => {
     const db = getDb();
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as ChildUpdate;
     if (clean.name) clean.name = clean.name.trim();
+    const cached = loadChildrenCache().find((k) => k.id === id);
+    if (cached) {
+      const next = withLang({ ...cached, ...clean });
+      cacheUpsert(next);
+      return next;
+    }
     await db.children.update(id, clean);
     const c = await db.children.get(id);
     if (!c) throw new Error("child_not_found");
@@ -130,6 +196,7 @@ export const localBackend: Backend = {
   },
   deleteChild: async (id) => {
     const db = getDb();
+    cacheRemove(id);
     await db.transaction("rw", db.children, db.attempts, async () => {
       await db.attempts.where("child_id").equals(id).delete();
       await db.children.delete(id);
@@ -147,38 +214,28 @@ export const localBackend: Backend = {
     return p;
   },
   getAttempt: async (attemptId) => {
+    const engine = attemptEngine(attemptId);
+    if (engine === "demo") return demoBackend.getAttempt(attemptId);
+    // A server attempt cannot be read while offline: report it like an unreachable server.
+    if (engine === "server") throw new ApiClientError(0, "network", "सर्वर से बात नहीं हो पा रही।", "Could not reach the server.");
     const n = Number(String(attemptId).replace(/^local-/, ""));
     const a = await getDb().attempts.get(n);
     if (!a) throw new Error("attempt_not_found");
     const p = LOCAL_PASSAGES.find((x) => x.id === a.passage_id);
-    return { ...a.result, attempt_id: a.id!, passage_text: p?.text };
-  },
-  assess: async ({ child, passage, listen }) => {
-    const language: ReadingLanguage = passage.language ?? readingLangOf(child);
-    const words = listen?.words ?? [];
-    const s = score(passage.text, words, { grade: child.grade, durationOverrideSec: listen?.durationSec ?? 0, language });
-    const db = getDb();
-    const mine = await db.attempts.where("child_id").equals(child.id).sortBy("started_at");
-    const prev = mine.filter((a) => (a.language ?? "hi") === language).pop();
-    const changeVsLast = prev ? s.cwpm - prev.result.cwpm : null;
-    const fb = { name: child.name, result: s, changeVsLast, readingLanguage: language };
-    const result: Omit<AssessResult, "attempt_id"> = {
-      ...s,
-      language,
-      transcript: words.map((w) => w.word).join(" "),
-      change_vs_last: changeVsLast,
-      feedback_text_hi: feedbackHi(fb),
-      feedback_text_en: feedbackEn(fb),
-      feedback_source: "template",
+    const own = (a as { passage_text?: string }).passage_text;
+    return {
+      ...a.result,
+      attempt_id: a.id!,
+      child_id: a.child_id,
+      passage_id: a.passage_id,
+      started_at: a.started_at,
+      passage_text: own ?? p?.text,
     };
-    const id = await db.attempts.add({
-      child_id: child.id,
-      passage_id: passage.id,
-      language,
-      started_at: new Date().toISOString(),
-      result,
-    });
-    return { ...result, attempt_id: id as number };
+  },
+  // A2: Web Speech + client scoring, stored in Dexie with pending-sync fields (lib/live/offline.ts).
+  assess: async (input) => {
+    const { child, passage, listen, clientAttemptId } = input as AssessInput & AssessExtras;
+    return assessLocally({ child, passage, listen, clientAttemptId });
   },
   progress: async (child) => {
     const language = readingLangOf(child);
@@ -221,9 +278,10 @@ export const demoBackend: Backend = {
   nextPassage: async (child) => demoPassage(readingLangOf(child)),
   getPassage: async () => demoPassage(demoLang),
   getAttempt: async () => ({ ...demoResult(demoLang), passage_text: demoPassage(demoLang).text }),
+  // A2: bundled demo result (route id "demo-1"); the Read screen already showed scripted highlighting.
   assess: async ({ child }) => {
     const language = readingLangOf(child);
-    await new Promise((r) => setTimeout(r, 1800));
+    await new Promise((r) => setTimeout(r, DEMO_CHECK_MS));
     demoDone[language] = true;
     return demoResult(language);
   },

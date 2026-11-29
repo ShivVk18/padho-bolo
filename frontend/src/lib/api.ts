@@ -185,34 +185,50 @@ export const api = {
 export type HealthState = { kind: "unknown" } | { kind: "ok"; health: Health } | { kind: "unreachable" };
 
 /**
- * Polls /health; calls `onChange` after every check. Polls quickly while the
- * backend is not ready, slowly once it is. Returns a stop function.
+ * Polls /health; calls `onChange` after every check. v3: every 15 s when the server is ready
+ * or unreachable, faster (5 s) while Whisper is loading so the app switches back quickly.
+ * Also checks immediately when the browser comes back online or the tab becomes visible.
+ * Returns a stop function.
  */
 export function pollHealth(
   onChange: (s: HealthState) => void,
-  opts: { fastMs?: number; slowMs?: number; check?: () => Promise<Health> } = {},
+  opts: { fastMs?: number; slowMs?: number; offlineMs?: number; check?: () => Promise<Health> } = {},
 ): () => void {
   const fastMs = opts.fastMs ?? 5000;
-  const slowMs = opts.slowMs ?? 30000;
+  const slowMs = opts.slowMs ?? 15000;
+  const offlineMs = opts.offlineMs ?? (opts.fastMs !== undefined ? opts.fastMs : 15000);
   const check = opts.check ?? (() => api.health());
   let stopped = false;
+  let running = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const tick = async () => {
+    if (stopped || running) return;
+    running = true;
+    clearTimeout(timer);
     let state: HealthState;
     try {
       state = { kind: "ok", health: await check() };
     } catch {
       state = { kind: "unreachable" };
     }
+    running = false;
     if (stopped) return;
     onChange(state);
-    const ready = state.kind === "ok" && state.health.whisper === "ready";
-    timer = setTimeout(tick, ready ? slowMs : fastMs);
+    const next = state.kind === "unreachable" ? offlineMs : state.health.whisper === "loading" ? fastMs : slowMs;
+    timer = setTimeout(tick, next);
   };
+  const now = () => void tick();
+  const onVisible = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "visible") now();
+  };
+  if (typeof window !== "undefined") window.addEventListener("online", now);
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
   void tick();
   return () => {
     stopped = true;
     if (timer) clearTimeout(timer);
+    if (typeof window !== "undefined") window.removeEventListener("online", now);
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
   };
 }

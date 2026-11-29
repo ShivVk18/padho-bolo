@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import type { AssessResult, Child, ChildCreate, Passage, ReadingLanguage } from "@contracts/types";
 import { pollHealth, type HealthState } from "@/lib/api";
 import { clearLocalData } from "@/lib/db";
-import { decideMode, isDemoUrl, storageScope } from "@/lib/mode";
-import { clearPrefs, loadPrefs, savePrefs, DEFAULT_PREFS, type Prefs } from "@/lib/prefs";
+import { connectionOf, decideMode, isDemoUrl, serverReachable } from "@/lib/mode";
+import { clearChildrenCache, clearPrefs, loadChildrenCache, loadPrefs, savePrefs, DEFAULT_PREFS, type Prefs } from "@/lib/prefs";
+import { qk } from "@/lib/queryKeys";
 import { demoBackend, localBackend, serverBackend, type Backend } from "@/lib/service";
 import { speaker } from "@/lib/tts";
+import { useBackGuardStore } from "@/components/shell/backGuardStore";
 import { I18nContext, translate, type Lang } from "@/i18n";
 import { AppContext, type AppState } from "./context";
+import { runSyncPending, type SyncFn } from "./sync";
 
 const BACKENDS: Record<Backend["kind"], Backend> = { server: serverBackend, local: localBackend, demo: demoBackend };
 
@@ -19,16 +23,32 @@ function initialDemo(): boolean {
   }
 }
 
+/** Which `prefs.childId` slot holds the selected child for the current engine. */
+function selectionScope(kind: Backend["kind"]): "server" | "local" | "demo" {
+  if (kind === "demo") return "demo";
+  if (kind === "server") return "server";
+  // Offline with known server children: same ids as the server world.
+  return loadChildrenCache().length > 0 ? "server" : "local";
+}
+
 export function AppProvider({
   children: content,
   pollHealthFn = pollHealth,
+  syncFn = runSyncPending,
 }: {
   children: ReactNode;
   pollHealthFn?: typeof pollHealth;
+  /** offline → online sync (A2's `syncPending`); injectable for tests */
+  syncFn?: SyncFn;
 }) {
+  const queryClient = useContext(QueryClientContext);
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [demo, setDemo] = useState<boolean>(initialDemo);
   const [health, setHealth] = useState<HealthState>({ kind: "unknown" });
+  // While a page guards back navigation (recording), the engine must not switch under it.
+  const guarded = useBackGuardStore((s) => s.active);
+  const [modeHealth, setModeHealth] = useState<HealthState>(health);
+  if (!guarded && modeHealth !== health) setModeHealth(health); // adjust during render (no effect)
   const [preferBrowser, setPreferBrowser] = useState(false);
   const [loaded, setLoaded] = useState<{ kind: Backend["kind"]; list: Child[] } | null>(null);
   const [passage, setPassage] = useState<Passage | null>(null);
@@ -36,9 +56,9 @@ export function AppProvider({
   const [result, setResult] = useState<AssessResult | null>(null);
   const [hindiVoice, setHindiVoice] = useState<boolean | null>(null);
 
-  const mode = decideMode({ demo, health, preferBrowser });
+  const mode = decideMode({ demo, health: modeHealth, preferBrowser });
+  const connection = connectionOf(demo, health);
   const backend: Backend = BACKENDS[mode === "demo" ? "demo" : mode === "server" ? "server" : "local"];
-  const scope = storageScope(mode);
 
   const updatePrefs = useCallback((p: Partial<Prefs>) => {
     setPrefs((old) => {
@@ -51,8 +71,11 @@ export function AppProvider({
   // Health polling (not needed in demo mode).
   useEffect(() => {
     if (demo) return;
-    return pollHealthFn(setHealth);
-  }, [demo, pollHealthFn]);
+    return pollHealthFn((s) => {
+      setHealth(s);
+      if (s.kind === "ok") queryClient?.setQueryData(qk.health, s.health);
+    });
+  }, [demo, pollHealthFn, queryClient]);
 
   // Speech settings follow prefs.
   useEffect(() => {
@@ -74,27 +97,61 @@ export function AppProvider({
     };
   }, []);
 
-  // (Re)load children whenever the storage engine changes.
+  // (Re)load children whenever the storage engine changes. The previous list stays visible while
+  // the new one loads (same ids thanks to the children cache), so screens never unmount on a switch.
   const backendKind = mode === "waiting" || mode === "checking" ? null : backend.kind;
+  const [reloadTick, setReloadTick] = useState(0);
   useEffect(() => {
     if (!backendKind) return;
     let alive = true;
     BACKENDS[backendKind]
       .listChildren()
       .then((list) => alive && setLoaded({ kind: backendKind, list }))
-      .catch(() => alive && setLoaded({ kind: backendKind, list: [] }));
+      .catch(() => alive && setLoaded((old) => ({ kind: backendKind, list: old?.list ?? [] })));
     return () => {
       alive = false;
     };
-  }, [backendKind]);
-  const kids = loaded && loaded.kind === backendKind ? loaded.list : null;
+  }, [backendKind, reloadTick]);
+  const kids = loaded ? loaded.list : null;
   const setKids = useCallback(
     (fn: (old: Child[]) => Child[]) => {
-      if (backendKind) setLoaded((old) => ({ kind: backendKind, list: fn(old && old.kind === backendKind ? old.list : []) }));
+      if (backendKind) setLoaded((old) => ({ kind: backendKind, list: fn(old ? old.list : []) }));
     },
     [backendKind],
   );
 
+  // Engine switch → refetch everything (demo ↔ real: drop cached data, ids overlap).
+  const prevKind = useRef<Backend["kind"] | null>(null);
+  useEffect(() => {
+    if (!backendKind) return;
+    const prev = prevKind.current;
+    prevKind.current = backendKind;
+    if (!prev || prev === backendKind || !queryClient) return;
+    if (prev === "demo" || backendKind === "demo") void queryClient.resetQueries();
+    else void queryClient.invalidateQueries();
+  }, [backendKind, queryClient]);
+
+  // Offline → online (and on start when online): sync attempts made offline, then refetch.
+  const reachable = !demo && serverReachable(health);
+  const wasReachable = useRef(false);
+  useEffect(() => {
+    const before = wasReachable.current;
+    wasReachable.current = reachable;
+    if (!reachable || before) return;
+    let alive = true;
+    syncFn()
+      .catch(() => ({ synced: 0 }))
+      .then(() => {
+        if (!alive) return;
+        void queryClient?.invalidateQueries();
+        setReloadTick((n) => n + 1);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [reachable, syncFn, queryClient]);
+
+  const scope = selectionScope(backendKind ?? "local");
   const child = useMemo<Child | null>(() => {
     if (!kids || kids.length === 0) return null;
     if (scope === "demo") return kids[0];
@@ -102,14 +159,35 @@ export function AppProvider({
     return kids.find((k) => k.id === id) ?? kids[kids.length - 1];
   }, [kids, scope, prefs.childId]);
 
+  const selectChild = useCallback(
+    (id: number) => {
+      if (scope === "demo") return;
+      updatePrefs({ childId: { [scope]: id } });
+    },
+    [scope, updatePrefs],
+  );
+
   const addChild = useCallback(
     async (c: ChildCreate) => {
       const created = await backend.createChild(c);
       setKids((old) => [...old.filter((k) => k.id !== created.id), created]);
-      if (scope !== "demo") updatePrefs({ childId: { [scope]: created.id } });
+      const s = selectionScope(backend.kind);
+      if (s !== "demo") updatePrefs({ childId: { [s]: created.id } });
+      void queryClient?.invalidateQueries({ queryKey: qk.children });
       return created;
     },
-    [backend, scope, updatePrefs, setKids],
+    [backend, updatePrefs, setKids, queryClient],
+  );
+
+  const removeChild = useCallback(
+    async (id: number) => {
+      await backend.deleteChild(id);
+      setKids((old) => old.filter((k) => k.id !== id));
+      if (child?.id === id) setResult(null);
+      queryClient?.removeQueries({ predicate: (q) => q.queryKey[1] === id });
+      void queryClient?.invalidateQueries({ queryKey: qk.overview });
+    },
+    [backend, setKids, child, queryClient],
   );
 
   const setReadingLanguage = useCallback(
@@ -148,6 +226,7 @@ export function AppProvider({
       await Promise.allSettled(kids.map((k) => serverBackend.deleteChild(k.id)));
     }
     await clearLocalData().catch(() => {});
+    clearChildrenCache();
     clearPrefs();
     setPrefs({ ...DEFAULT_PREFS, lang: prefs.lang, rate: prefs.rate, childId: {} });
     savePrefs({ ...DEFAULT_PREFS, lang: prefs.lang, rate: prefs.rate, childId: {} });
@@ -155,7 +234,8 @@ export function AppProvider({
     setResult(null);
     setPassage(null);
     setAssessing(null);
-  }, [mode, kids, prefs.lang, prefs.rate, demo, setKids]);
+    queryClient?.clear();
+  }, [mode, kids, prefs.lang, prefs.rate, demo, setKids, queryClient]);
 
   const say = useCallback((text: string) => speaker.speak(text, prefs.lang), [prefs.lang]);
 
@@ -169,7 +249,7 @@ export function AppProvider({
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete("demo");
-      window.history.replaceState(null, "", url.toString());
+      window.history.replaceState(window.history.state, "", url.toString());
     } catch {
       /* ignore */
     }
@@ -180,6 +260,7 @@ export function AppProvider({
     updatePrefs,
     mode,
     health,
+    connection,
     demo,
     enterDemo,
     exitDemo,
@@ -188,6 +269,8 @@ export function AppProvider({
     children: kids,
     child,
     addChild,
+    selectChild,
+    removeChild,
     setReadingLanguage,
     passage,
     loadPassage,

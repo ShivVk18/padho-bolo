@@ -39,7 +39,8 @@ export default defineConfig({
   server: {
     host: true,
     fs: { allow: [".."] },
-    proxy: { "/api": { target: process.env.VITE_PROXY_TARGET ?? "http://localhost:8000", changeOrigin: true } },
+    // ws: true also proxies the live-reading WebSocket at /api/ws/*.
+    proxy: { "/api": { target: process.env.VITE_PROXY_TARGET ?? "http://localhost:8000", changeOrigin: true, ws: true } },
   },
   test: {
     environment: "jsdom",

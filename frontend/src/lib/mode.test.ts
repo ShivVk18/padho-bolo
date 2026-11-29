@@ -1,5 +1,5 @@
 import { testHealth } from "@/test/fixtures";
-import { decideMode, isDemoUrl, storageScope } from "./mode";
+import { connectionOf, decideMode, isDemoUrl, storageScope } from "./mode";
 
 const ok = (whisper: "ready" | "loading" | "error") => ({ kind: "ok", health: testHealth({ whisper }) }) as const;
 
@@ -11,9 +11,17 @@ describe("decideMode", () => {
   it("uses the server only when whisper is ready", () => {
     expect(decideMode({ demo: false, health: ok("ready"), preferBrowser: false })).toBe("server");
   });
-  it("waits while whisper loads, unless the user picks the phone fallback", () => {
-    expect(decideMode({ demo: false, health: ok("loading"), preferBrowser: false })).toBe("waiting");
-    expect(decideMode({ demo: false, health: ok("loading"), preferBrowser: true })).toBe("browser");
+  it("never blocks while whisper loads: reading falls back to the phone (v3)", () => {
+    expect(decideMode({ demo: false, health: ok("loading"), preferBrowser: false })).toBe("browser");
+    expect(decideMode({ demo: false, health: ok("ready"), preferBrowser: true })).toBe("browser");
+  });
+  it("maps health to the connection pill", () => {
+    expect(connectionOf(true, { kind: "unreachable" })).toBe("demo");
+    expect(connectionOf(false, ok("ready"))).toBe("online");
+    expect(connectionOf(false, ok("loading"))).toBe("starting");
+    expect(connectionOf(false, ok("error"))).toBe("offline");
+    expect(connectionOf(false, { kind: "unreachable" })).toBe("offline");
+    expect(connectionOf(false, { kind: "ok", health: testHealth({ db: "error" }) })).toBe("offline");
   });
   it("falls back to the browser when unreachable or whisper errored", () => {
     expect(decideMode({ demo: false, health: { kind: "unreachable" }, preferBrowser: false })).toBe("browser");

@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { AssessResult, Child, ChildCreate, Passage, ReadingLanguage } from "@contracts/types";
 import type { HealthState } from "@/lib/api";
-import type { AppMode } from "@/lib/mode";
+import type { AppMode, Connection } from "@/lib/mode";
 import type { Prefs } from "@/lib/prefs";
 import type { AssessInput, Backend } from "@/lib/service";
 
@@ -10,6 +10,8 @@ export interface AppState {
   updatePrefs: (p: Partial<Prefs>) => void;
   mode: AppMode;
   health: HealthState;
+  /** Top-bar pill: "online" (Whisper ready), "starting" (server up, Whisper loading), "offline", "demo". */
+  connection: Connection;
   demo: boolean;
   enterDemo: () => void;
   exitDemo: () => void;
@@ -19,6 +21,10 @@ export interface AppState {
   children: Child[] | null;
   child: Child | null;
   addChild: (c: ChildCreate) => Promise<Child>;
+  /** Make `id` the selected child (persisted in prefs, survives refresh). */
+  selectChild: (id: number) => void;
+  /** Delete a child (server or local engine) and pick another one if it was selected. */
+  removeChild: (id: number) => Promise<void>;
   /** Switch the language the selected child reads (PATCH on server, Dexie locally). */
   setReadingLanguage: (language: ReadingLanguage) => Promise<void>;
   passage: Passage | null;
