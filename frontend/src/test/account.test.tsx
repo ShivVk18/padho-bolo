@@ -90,3 +90,15 @@ describe("api client", () => {
     expect(useAuth.getState().token).toBeNull();
   });
 });
+
+describe("a page without a session (e.g. cached from before accounts)", () => {
+  it("a 401 auth_required sends you to /login even if no token was stored", async () => {
+    savePrefs({ ...DEFAULT_PREFS, consent: true, childId: { server: 7 } });
+    window.localStorage.setItem(CHILDREN_CACHE_KEY, JSON.stringify([riya]));
+    // offline first (so the guard lets the page render), then the server answers 401
+    mockServer(() => [401, { error: { code: "auth_required", message_hi: "", message_en: "" } }]);
+    const { router } = renderApp("/home", { poll: fixedPoll({ kind: "unreachable" }) });
+    await expect(api.getPassage(46)).rejects.toThrow();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+  });
+});

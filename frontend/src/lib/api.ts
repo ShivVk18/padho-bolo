@@ -115,7 +115,8 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     if (isApiError(data)) {
       const e = data.error;
       // The session ended (expired / logged out elsewhere): forget it; the route guard sends you to /login.
-      if (res.status === 401 && e.code === "auth_required" && token) useAuth.getState().clear();
+      // Even without a token (e.g. a page from before accounts existed) the guards must send you to /login.
+      if (res.status === 401 && e.code === "auth_required") useAuth.getState().markRequired();
       throw new ApiClientError(res.status, e.code, e.message_hi ?? "", e.message_en ?? "");
     }
     throw new ApiClientError(res.status, "http_" + res.status, "कुछ गड़बड़ हो गई।", `Request failed (${res.status}).`);

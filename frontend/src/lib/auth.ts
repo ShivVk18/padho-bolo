@@ -9,6 +9,9 @@ export const AUTH_KEY = "padho-bolo:auth";
 export interface AuthState {
   token: string | null;
   user: User | null;
+  /** the server answered 401 auth_required (no / expired session): the guards send you to /login */
+  required: boolean;
+  markRequired: () => void;
   setAuth: (token: string, user: User) => void;
   clear: () => void;
 }
@@ -27,13 +30,18 @@ function load(): { token: string | null; user: User | null } {
 
 export const useAuth = create<AuthState>((set) => ({
   ...load(),
+  required: false,
   setAuth: (token, user) => {
     safeSet(AUTH_KEY, JSON.stringify({ token, user }));
-    set({ token, user });
+    set({ token, user, required: false });
+  },
+  markRequired: () => {
+    safeSet(AUTH_KEY, null);
+    set({ token: null, user: null, required: true });
   },
   clear: () => {
     safeSet(AUTH_KEY, null);
-    set({ token: null, user: null });
+    set({ token: null, user: null, required: false });
   },
 }));
 

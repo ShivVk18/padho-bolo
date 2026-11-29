@@ -27,7 +27,12 @@ export default defineConfig({
         start_url: ".",
         icons: [{ src: "favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },
-      workbox: { navigateFallbackDenylist: [/^\/api/], globPatterns: ["**/*.{js,css,html,svg,woff2}", "images/owl-*.png"] },
+      workbox: {
+        // A new build takes over at once (no stale bundle talking to a newer server); old caches are dropped.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        navigateFallbackDenylist: [/^\/api/], globPatterns: ["**/*.{js,css,html,svg,woff2}", "images/owl-*.png"] },
     }),
   ],
   resolve: {
