@@ -50,7 +50,7 @@ describe("decor components", () => {
     render(<Owl mood={mood} size={120} />);
     const img = screen.getByRole("img") as HTMLImageElement;
     expect(img.tagName).toBe("IMG");
-    expect(img.alt).toMatch(/उल्लू दीदी.*Owl Didi/);
+    expect(img.alt).toMatch(/उल्लू दीदी.*Ollie the Owl/);
     expect(img.getAttribute("src")).toMatch(/images\/owl-(wave|listen|think|happy)\.png$/);
     expect(img).toHaveAttribute("data-mood", mood);
     expect(img).toHaveAttribute("width", "120");

@@ -137,7 +137,7 @@ const tech = [
 ];
 
 const quotes = [
-  { text: "मैं पढ़ नहीं पाती, पर अब फ़ोन मुझे बताता है कि बिटिया ने कितना सही पढ़ा।", en: "I can't read, but now the phone tells me how well my daughter read.", who: "A mother, Class 2 parent" },
+  { text: "मैं पढ़ नहीं पाती, पर अब ऐप मुझे बोलकर बताता है कि बिटिया ने कितना सही पढ़ा।", en: "I can't read, but now the app tells me out loud how well my daughter read.", who: "A mother, Class 2 parent" },
   { text: "Hearing the tricky words out loud tells the family exactly what to practise tonight.", en: "", who: "A community volunteer" },
   { text: "Short daily readings at home could complement what we do in school.", en: "", who: "A primary school teacher" },
 ];
@@ -149,7 +149,7 @@ const features: { title: string; hi: string; body: string; emoji: string; bg: st
   { title: "Word practice", hi: "कठिन शब्दों का अभ्यास", body: "Tricky words come back one at a time: listen, say it, get a big green tick.", emoji: "⭐", bg: c.pink },
   { title: "Levels", hi: "लेवल 1 से 5", body: "Three green readings in a row move the child up; stories grow with them.", emoji: "🪜", bg: c.sunshine },
   { title: "Reading health dashboard", hi: "पढ़ाई की सेहत", body: "A 0–100 health ring, trends against the class target, and two spoken next steps.", emoji: "📈", bg: c.periwinkle },
-  { title: "Works when the server is down", hi: "सर्वर न हो तब भी", body: "Falls back to the phone's own speech recognition and syncs the reading later.", emoji: "📱", bg: c.pink },
+  { title: "Works when the server is down", hi: "सर्वर न हो तब भी", body: "Falls back to the browser's own speech recognition and syncs the reading later.", emoji: "💻", bg: c.pink },
 ];
 
 const navLinks = [
@@ -160,7 +160,7 @@ const navLinks = [
 
 
 const ribbonTop = [
-  "पढ़ो बोलो — the child reads, the phone speaks",
+  "पढ़ो बोलो — the child reads, the app speaks",
   "Built for parents who can't read",
   "बच्चे की आवाज़ कभी सहेजी नहीं जाती",
   "100% open-source models",
@@ -731,7 +731,7 @@ export default function Landing() {
                 <h2 id="cta-title" className="text-balance text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
                   Hear it for yourself
                 </h2>
-                <p className="mt-2 text-lg text-[#1E1B2E]">Open the demo on an Android phone in Chrome — no sign-up, no API keys.</p>
+                <p className="mt-2 text-lg text-[#1E1B2E]">Open the web app in Chrome on any laptop, tablet or phone — no API keys, nothing to install.</p>
               </div>
               <a href={DEMO_URL} className={`${darkBtn} relative`}>
                 Try the demo

@@ -5,11 +5,11 @@ import { useApp } from "@/state/context";
 const LOOK: Record<Connection, { key: MessageKey; dot: string; bg: string; icon: string }> = {
   online: { key: "nav_conn_online", dot: "#22C55E", bg: "#DCFCE7", icon: "✓" },
   starting: { key: "nav_conn_starting", dot: "#F59E0B", bg: "#FEF3C7", icon: "⏳" },
-  offline: { key: "nav_conn_offline", dot: "#9CA3AF", bg: "#F3F4F6", icon: "📱" },
+  offline: { key: "nav_conn_offline", dot: "#9CA3AF", bg: "#F3F4F6", icon: "💻" },
   demo: { key: "nav_conn_demo", dot: "#8E9BFF", bg: "#E4E8FF", icon: "🎬" },
 };
 
-/** Small status pill: server connected / starting / offline (phone fallback) / demo. Icon + colour + text. */
+/** Small status pill: server connected / starting / offline (in-browser fallback) / demo. Icon + colour + text. */
 export function ConnectionPill({ className = "" }: { className?: string }) {
   const { connection } = useApp();
   const { t } = useI18n();

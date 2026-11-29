@@ -108,7 +108,7 @@ export default function Settings() {
       <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6">
         <DeleteAllData onDeleted={() => navigate("/start", { replace: true })} />
         <p className="text-sm text-muted">
-          🔒 {t("privacyNote")} {mode === "browser" && `· 📱 ${t("savedOnPhone")}`}
+          🔒 {t("privacyNote")} {mode === "browser" && `· 💻 ${t("savedOnPhone")}`}
         </p>
       </section>
 

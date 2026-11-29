@@ -176,7 +176,7 @@ export default function Home() {
 
       {mode === "browser" && (
         <p className="text-center text-sm text-muted">
-          <span aria-hidden="true">📱</span> {t("savedOnPhone")}
+          <span aria-hidden="true">💻</span> {t("savedOnPhone")}
         </p>
       )}
     </PageContainer>
