@@ -1,5 +1,5 @@
 // Small pure helpers for the dashboard screens (Agent 4).
-import type { Health, HealthStatus, OverviewChild, Trend } from "@contracts/types";
+import type { DashboardData, Health, HealthStatus, OverviewChild, Trend } from "@contracts/types";
 import type { OwlMood } from "@/components/decor";
 import type { MessageKey } from "@/i18n";
 
@@ -85,3 +85,12 @@ export function overallKey(h: Health | null | undefined): MessageKey {
   if (!h) return "dash_srv_unreachable";
   return h.status === "ok" ? "dash_srv_all_ok" : "dash_srv_some_wait";
 }
+
+/** Keep only trend points inside the selected range (the server sends 30 days). */
+export function withinRange(data: DashboardData, range: 7 | 30, now: number = Date.now()): DashboardData {
+  if (range === 30) return data;
+  const from = now - 7 * 864e5;
+  const keep = (d: string) => new Date(d).getTime() >= from;
+  return { ...data, cwpm_trend: data.cwpm_trend.filter((p) => keep(p.date)), accuracy_trend: data.accuracy_trend.filter((p) => keep(p.date)) };
+}
+

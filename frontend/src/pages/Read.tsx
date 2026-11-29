@@ -2,12 +2,13 @@
 // Engines in contract order: live WebSocket → upload → Web Speech (offline) → demo (lib/live/reading.ts).
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { Layout } from "@/components/Layout";
 import { ListeningOwl } from "@/components/live/ListeningOwl";
 import { LivePassage } from "@/components/live/LivePassage";
 import { useScreenMeta } from "@/components/shell/screenMeta";
 import { useBackGuard } from "@/components/shell/useBackGuard";
-import { MicIcon, NoVoiceNote, Pill, SoundWave, SpeakerButton, StopIcon } from "@/components/ui";
+import { Card, ListenButton, PageContainer } from "@/components/page";
+import { MicIcon, NoVoiceNote, Pill, SoundWave, StopIcon } from "@/components/ui";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import { DEMO_LISTEN_MS, demoLiveScript } from "@/data/demo";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n, type MessageKey } from "@/i18n";
@@ -44,6 +45,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function Read() {
   const { passageId = "" } = useParams();
   const { t, lang } = useI18n();
+  const tier = useBreakpoint();
   const { child, children, backend, mode, demo, connection, say } = useApp();
   const navigate = useNavigate();
 
@@ -85,7 +87,9 @@ export default function Read() {
   }, [phase]);
 
   const spoken = child ? t("readSpeak", { name: child.name }) : "";
-  useScreenMeta({ title: t("live_title"), speak: spoken });
+  // Focus mode: the top bar shows "पढ़ाई · 0:12" while recording (whole seconds, so it updates calmly).
+  const clock = formatElapsed(Math.floor(elapsed / 1000) * 1000);
+  useScreenMeta({ title: phase === "recording" ? t("web_reading_timer", { time: clock }) : t("live_title"), speak: spoken });
   useSpeakOnEnter(spoken, !!passage && phase === "idle");
 
   const busy = phase !== "idle";
@@ -205,94 +209,117 @@ export default function Read() {
   const note = lost && strategy === "upload" ? "live_lostNote" : strategy ? NOTE_KEY[strategy] : undefined;
   const language = passage?.language ?? readingLangOf(child);
 
-  return (
-    <Layout>
-      <div className="flex flex-1 flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <ListeningOwl level={level} listening={recording} />
-          <div className="flex-1" aria-live="polite">
-            <p className="font-heading text-2xl font-semibold">
-              {recording ? t("listening") : phase === "preparing" ? t("live_connecting") : child?.name}
-            </p>
-            {recording && (
-              <p className="font-heading text-lg text-muted" aria-label={t("live_elapsed", { time: formatElapsed(elapsed) })}>
-                ⏱ {formatElapsed(elapsed)}
-              </p>
-            )}
-          </div>
-          {phase === "idle" && spoken && <SpeakerButton text={spoken} />}
-        </div>
-        {phase === "idle" && <NoVoiceNote text={spoken} />}
-
-        <article
-          className="relative max-h-[55vh] overflow-y-auto rounded-card bg-card px-5 py-6 shadow-card"
-          aria-busy={!passage}
-        >
-          {passage ? (
-            <LivePassage
-              text={passage.text}
-              language={language}
-              statuses={hl.statuses}
-              current={hl.current}
-              active={recording}
-            />
-          ) : passageQ.isError ? (
-            <div className="flex flex-col items-start gap-3">
-              <p className="font-heading text-xl">{t("live_passageMissing")}</p>
-              <Pill tone="soft" onClick={() => navigate("/home", { replace: true })}>
-                {t("live_goHome")}
-              </Pill>
-            </div>
-          ) : (
-            <p className="font-heading text-xl text-muted">{t("loading")}</p>
-          )}
-          {phase === "countdown" && (
-            <div
-              className="absolute inset-0 flex items-center justify-center rounded-card bg-cream/85"
-              role="status"
-              aria-label={t(`live_count_${count}`)}
-              data-testid="countdown"
-            >
-              <span className="font-heading text-[120px] font-bold leading-none text-primary">{count}</span>
-            </div>
-          )}
-        </article>
-
-        {note && busy && (
-          <p className="rounded-card bg-soft px-4 py-2 text-base text-ink" role="note" data-testid="live-note">
-            {t(note)}
+  const desktop = tier === "desktop";
+  const status = (
+    <div className="flex items-center gap-3" aria-live="polite">
+      <ListeningOwl level={level} listening={recording} size={desktop ? 150 : 96} />
+      <div className="flex-1">
+        <p className="font-heading text-2xl font-semibold">
+          {recording ? t("listening") : phase === "preparing" ? t("live_connecting") : child?.name}
+        </p>
+        {recording && (
+          <p className="font-heading text-lg text-muted" aria-label={t("live_elapsed", { time: formatElapsed(elapsed) })}>
+            ⏱ {formatElapsed(elapsed)}
           </p>
         )}
-
-        {help && (
-          <div role="alert" className="flex items-center gap-3 rounded-card bg-[#FEF3C7] p-4">
-            <p className="flex-1 font-heading text-lg">{help}</p>
-            <SpeakerButton text={help} />
-          </div>
-        )}
-
-        <div className="mt-auto flex flex-col items-center gap-3">
-          {recording ? (
-            <>
-              <SoundWave level={strategy === "ws" || strategy === "upload" ? level : undefined} />
-              <p className="text-muted">{t("readHint")}</p>
-              <Pill tone="periwinkle" className="w-full" icon={<StopIcon />} onClick={finish} aria-label={t("readStop")}>
-                {t("readStop")}
-              </Pill>
-            </>
-          ) : (
-            <Pill
-              className="w-full"
-              icon={<MicIcon size={30} />}
-              onClick={() => void start()}
-              disabled={!passage || !child || busy}
-              aria-label={t("readStart")}
-            >
-              {busy ? t("live_getReady") : t("readStart")}
-            </Pill>
-          )}
-        </div>
       </div>
-    </Layout>
+    </div>
+  );
+  const controls = (
+    <div className="flex flex-col items-center gap-3">
+      {recording ? (
+        <>
+          <div className="w-full" role="img" aria-label={t("web_mic_level")}>
+            <SoundWave level={strategy === "ws" || strategy === "upload" ? level : undefined} />
+          </div>
+          <p className="text-center text-muted">{t("readHint")}</p>
+          <Pill tone="periwinkle" className="w-full" icon={<StopIcon />} onClick={finish} aria-label={t("readStop")}>
+            {t("readStop")}
+          </Pill>
+        </>
+      ) : (
+        <>
+          <Pill
+            className="w-full"
+            icon={<MicIcon size={30} />}
+            onClick={() => void start()}
+            disabled={!passage || !child || busy}
+            aria-label={t("readStart")}
+          >
+            {busy ? t("live_getReady") : t("readStart")}
+          </Pill>
+          {phase === "idle" && spoken && <ListenButton text={spoken} className="w-full" />}
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <PageContainer width="reading">
+      <div className="grid flex-1 gap-5 lg:grid-cols-[minmax(0,880px)_320px] lg:justify-center lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
+          {!desktop && status}
+          {phase === "idle" && <NoVoiceNote text={spoken} />}
+          <h1 className="sr-only">{t("live_title")}</h1>
+          <article
+            className="relative max-h-[55vh] overflow-y-auto rounded-card bg-card px-5 py-6 shadow-card md:px-8 md:py-8 lg:max-h-[calc(100dvh-12rem)] lg:px-10 lg:py-10"
+            aria-busy={!passage}
+          >
+            {passage ? (
+              <LivePassage
+                text={passage.text}
+                language={language}
+                statuses={hl.statuses}
+                current={hl.current}
+                active={recording}
+              />
+            ) : passageQ.isError ? (
+              <div className="flex flex-col items-start gap-3">
+                <p className="font-heading text-xl">{t("live_passageMissing")}</p>
+                <Pill tone="soft" onClick={() => navigate("/home", { replace: true })}>
+                  {t("live_goHome")}
+                </Pill>
+              </div>
+            ) : (
+              <p className="font-heading text-xl text-muted">{t("loading")}</p>
+            )}
+            {phase === "countdown" && (
+              <div
+                className="absolute inset-0 flex items-center justify-center rounded-card bg-cream/85"
+                role="status"
+                aria-label={t(`live_count_${count}`)}
+                data-testid="countdown"
+              >
+                <span className="font-heading text-[120px] font-bold leading-none text-primary lg:text-[160px]">{count}</span>
+              </div>
+            )}
+          </article>
+
+          {note && busy && (
+            <p className="rounded-card bg-soft px-4 py-2 text-base text-ink" role="note" data-testid="live-note">
+              {t(note)}
+            </p>
+          )}
+
+          {help && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card bg-[#FEF3C7] p-4">
+              <p className="flex-1 font-heading text-lg">{help}</p>
+              <ListenButton text={help} variant="icon" />
+            </div>
+          )}
+
+          {!desktop && controls}
+        </div>
+
+        {desktop && (
+          <aside className="sticky top-24 flex h-fit flex-col gap-5" aria-label={t("live_title")}>
+            <Card className="flex flex-col items-center gap-4 text-center">
+              {status}
+            </Card>
+            <Card>{controls}</Card>
+          </aside>
+        )}
+      </div>
+    </PageContainer>
   );
 }

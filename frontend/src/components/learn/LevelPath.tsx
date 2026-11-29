@@ -37,7 +37,7 @@ export function LevelPath({ level, progress, compact = false }: LevelPathProps) 
           🪨 {t("learn_levelOf", { n: lv })}
         </p>
       )}
-      <ol className="flex items-end justify-between gap-1" aria-hidden="true" style={{ paddingTop: compact ? owl * 0.7 : owl * 0.85 }}>
+      <ol className="flex min-w-0 items-end justify-between gap-1" aria-hidden="true" style={{ paddingTop: compact ? owl * 0.7 : owl * 0.85 }}>
         {Array.from({ length: MAX }, (_, i) => {
           const n = i + 1;
           const state = n < lv ? "done" : n === lv ? "current" : "future";
@@ -46,7 +46,7 @@ export function LevelPath({ level, progress, compact = false }: LevelPathProps) 
               key={n}
               data-stone={n}
               data-state={state}
-              className="relative flex flex-1 justify-center"
+              className="relative flex min-w-0 flex-1 justify-center"
               style={{ transform: `translateY(${compact ? LIFT[i] / 2 : LIFT[i]}px)` }}
             >
               {state === "current" && (
@@ -70,7 +70,7 @@ export function LevelPath({ level, progress, compact = false }: LevelPathProps) 
                 ]
                   .filter(Boolean)
                   .join(" ")}
-                style={{ width: stone, height: stone * 0.78 }}
+                style={{ width: stone, maxWidth: "100%", height: stone * 0.78 }}
               >
                 {state === "done" ? "★" : n}
               </span>

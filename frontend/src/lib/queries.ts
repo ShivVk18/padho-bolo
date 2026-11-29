@@ -57,6 +57,24 @@ export function useAttempt(attemptId: string | undefined): UseQueryResult<Assess
   });
 }
 
+/** The story the child will read next (Home hero, practice suggestion, sidebar "read"). Engine-aware;
+ *  cached so the previewed story is the one that opens. Invalidated after every attempt. */
+export function nextPassageOptions(backend: ReturnType<typeof useApp>["backend"], child: Child) {
+  return {
+    queryKey: [...qk.passageNext(child.id, readingLangOf(child)), backend.kind] as readonly unknown[],
+    queryFn: () => backend.nextPassage(child),
+    staleTime: 10 * 60_000,
+  };
+}
+
+export function useNextPassage(child: Child | null): UseQueryResult<Passage> {
+  const { backend } = useApp();
+  const opts = child
+    ? nextPassageOptions(backend, child)
+    : { queryKey: ["passage-next", "none"] as readonly unknown[], queryFn: (): Promise<Passage> => Promise.reject(new Error("no child")), staleTime: 0 };
+  return useQuery({ ...opts, enabled: !!child });
+}
+
 /** Read screen: passage by id (server, bundled offline, or demo). */
 export function usePassage(passageId: string | number | undefined): UseQueryResult<Passage> {
   const { backend } = useApp();

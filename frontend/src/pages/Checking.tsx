@@ -6,7 +6,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Owl } from "@/components/decor";
 import { Layout } from "@/components/Layout";
 import { useScreenMeta } from "@/components/shell/screenMeta";
-import { BouncingDots, NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
+import { BouncingDots, NoVoiceNote, Pill } from "@/components/ui";
+import { ListenButton } from "@/components/page";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
 import { errorText } from "@/lib/live/format";
@@ -78,7 +79,7 @@ export default function Checking() {
           <>
             <div role="alert" className="flex items-center gap-3 rounded-card bg-card p-5 shadow-card">
               <p className="flex-1 font-heading text-xl">{error}</p>
-              <SpeakerButton text={error} />
+              <ListenButton text={error} />
             </div>
             <Pill className="w-full" onClick={retry}>
               {session.retry ? t("tryAgainTitle") : t("live_readAgain")}

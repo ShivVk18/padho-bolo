@@ -45,8 +45,8 @@ export function LivePassage({
 
   const fontClass =
     language === "en"
-      ? "font-heading text-[28px] font-medium leading-[1.8] tracking-[0.01em] sm:text-[30px]"
-      : "font-reading text-[28px] leading-[2] sm:text-[30px]";
+      ? "font-heading text-[28px] font-medium leading-[1.8] tracking-[0.01em] sm:text-[30px] lg:text-[36px]"
+      : "font-reading text-[28px] leading-[2] sm:text-[30px] lg:text-[36px] lg:leading-[1.9]";
 
   return (
     <p className={`${fontClass} text-ink`} lang={language} data-testid="live-passage">

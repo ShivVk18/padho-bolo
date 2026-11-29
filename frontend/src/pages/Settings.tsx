@@ -4,6 +4,8 @@ import { DeleteAllData, ServerStatusPanel } from "@/components/dashboard/ServerS
 import { LangToggle } from "@/components/LangToggle";
 import { ReadingLangSwitch } from "@/components/ReadingLang";
 import { useScreenMeta } from "@/components/shell/screenMeta";
+import { Avatar } from "@/components/avatars/Avatar";
+import { ListenButton, PageContainer, PageHeader } from "@/components/page";
 import { NoVoiceNote, Pill } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
@@ -11,19 +13,21 @@ import { useApp } from "@/state/context";
 
 export default function Settings() {
   const { t } = useI18n();
-  const { prefs, updatePrefs, demo, exitDemo, say, mode, child } = useApp();
+  const { prefs, updatePrefs, demo, exitDemo, say, mode, child, children } = useApp();
   const navigate = useNavigate();
   const spoken = t("settingsSpeak");
   useScreenMeta({ title: t("settings"), speak: spoken });
   useSpeakOnEnter(spoken);
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-5 pt-2" data-testid="settings-page">
-      <h1 className="sr-only">{t("settings")}</h1>
+    <PageContainer data-testid="settings-page">
+      <PageHeader title={t("settings")} subtitle={t("web_settings_sub")} actions={<ListenButton text={spoken} />} />
       <NoVoiceNote text={spoken} />
+      <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
+      <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
 
       {child && (
-        <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+        <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6">
           <h2 className="font-heading text-xl font-semibold">
             📖 {t("readingLanguage")} <span className="font-normal text-muted">· {child.name}</span>
           </h2>
@@ -32,12 +36,12 @@ export default function Settings() {
         </section>
       )}
 
-      <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+      <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6">
         <h2 className="font-heading text-xl font-semibold">🗣️ {t("language")}</h2>
         <LangToggle />
       </section>
 
-      <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+      <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6">
         <label htmlFor="rate" className="font-heading text-xl font-semibold">
           🔊 {t("speechRate")} <span className="text-muted">({prefs.rate.toFixed(1)}×)</span>
         </label>
@@ -61,9 +65,27 @@ export default function Settings() {
         </Pill>
       </section>
 
-      <ServerStatusPanel />
+      {children && children.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6" data-testid="settings-children">
+          <h2 className="font-heading text-xl font-semibold">👥 {t("web_settings_children")}</h2>
+          <ul className="flex flex-wrap gap-3">
+            {children.map((c) => (
+              <li key={c.id} className="flex items-center gap-2 rounded-full bg-soft py-1 pl-1 pr-4">
+                <Avatar id={c.avatar} size={40} />
+                <span className="font-heading text-lg font-semibold">{c.name}</span>
+              </li>
+            ))}
+          </ul>
+          <Link
+            to="/children"
+            className="inline-flex min-h-12 items-center gap-2 self-start rounded-full bg-primary px-6 font-heading text-lg font-semibold text-on-primary shadow-card hover:bg-primary-hover"
+          >
+            <span aria-hidden="true">⚙️</span> {t("web_manage_children")}
+          </Link>
+        </section>
+      )}
 
-      <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+      <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6">
         <DeleteAllData onDeleted={() => navigate("/", { replace: true })} />
         <p className="text-sm text-muted">
           🔒 {t("privacyNote")} {mode === "browser" && `· 📱 ${t("savedOnPhone")}`}
@@ -85,6 +107,11 @@ export default function Settings() {
       <Link to="/about" className="flex min-h-16 items-center justify-center font-heading text-lg text-muted underline">
         ℹ️ {t("about")}
       </Link>
-    </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-24 lg:col-span-5">
+        <ServerStatusPanel />
+      </div>
+      </div>
+    </PageContainer>
   );
 }

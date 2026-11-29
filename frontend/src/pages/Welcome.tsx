@@ -2,7 +2,8 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { Owl } from "@/components/decor";
 import { LangToggle } from "@/components/LangToggle";
 import { useScreenMeta } from "@/components/shell/screenMeta";
-import { NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
+import { NoVoiceNote, Pill } from "@/components/ui";
+import { ListenButton } from "@/components/page";
 import { useLongPress } from "@/hooks/useLongPress";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
@@ -49,8 +50,8 @@ export default function Welcome() {
         </p>
       </div>
       <NoVoiceNote text={spoken} />
-      <div className="mt-auto flex items-center gap-3">
-        <SpeakerButton text={spoken} />
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <ListenButton text={spoken} />
         <Pill
           tone="green"
           className="flex-1"

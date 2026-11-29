@@ -4,7 +4,9 @@ import { motion, useReducedMotion } from "framer-motion";
 import type { ReadingLanguage } from "@contracts/types";
 import { Confetti } from "@/components/Confetti";
 import { Owl } from "@/components/decor";
-import { BouncingDots, OwlSays, Pill, SoundWave, SpeakerButton, StopIcon } from "@/components/ui";
+import { Card, ListenButton } from "@/components/page";
+import { cx } from "@/lib/cx";
+import { BouncingDots, OwlSays, Pill, SoundWave, StopIcon } from "@/components/ui";
 import { useI18n } from "@/i18n";
 import { initPractice, MAX_TRIES, practiceReducer, starsEarned } from "@/lib/practice";
 import { speakWord, type PracticeChecker, type WordAttempt, type WordCapture } from "@/lib/practiceEngine";
@@ -90,7 +92,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
 
   if (s.phase === "done") {
     return (
-      <div className="flex flex-1 flex-col items-center gap-6 text-center" data-testid="practice-done">
+      <Card className="mx-auto flex w-full max-w-[880px] flex-col items-center gap-5 text-center" data-testid="practice-done">
         {stars > 0 && <Confetti pieces={24} />}
         <Owl mood="happy" size={150} />
         <h1 className="font-heading text-4xl font-bold">{t("learn_doneTitle")}</h1>
@@ -98,23 +100,24 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
           {s.words.map((_, i) => (i < stars ? "⭐" : "☆")).join("")}
         </p>
         <p className="font-heading text-xl">{t("learn_doneSpeak", { n: s.words.length, m: stars })}</p>
-        <SpeakerButton text={t("learn_doneSpeak", { n: s.words.length, m: stars })} />
-        <div className="mt-auto flex w-full flex-col gap-3">
+        <div className="flex w-full flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
           <Pill onClick={onReadStory} icon={<span aria-hidden="true">📖</span>}>
             {t("learn_readStory")}
           </Pill>
+          <ListenButton text={t("learn_doneSpeak", { n: s.words.length, m: stars })} />
           <Pill tone="soft" onClick={onHome} icon={<span aria-hidden="true">🏠</span>}>
             {t("learn_home")}
           </Pill>
         </div>
-      </div>
+      </Card>
     );
   }
 
   const busy = s.phase === "recording" || s.phase === "checking";
   const canSpeak = checker.kind !== "none";
   return (
-    <div className="flex flex-1 flex-col items-center gap-5" data-testid="practice-session" data-phase={s.phase}>
+    <div className="grid gap-6 lg:grid-cols-12" data-testid="practice-session" data-phase={s.phase}>
+    <div className="flex min-w-0 flex-col items-center gap-5 lg:col-span-7">
       <ProgressDots
         outcomes={s.outcomes}
         index={s.index}
@@ -130,13 +133,13 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
         initial={reduce ? false : { scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         className={[
-          "relative flex w-full flex-col items-center gap-3 rounded-card bg-card px-4 py-8 shadow-card",
+          "relative flex w-full flex-col items-center gap-3 rounded-card bg-card px-4 py-8 shadow-card lg:py-12",
           s.phase === "correct" && "ring-4 ring-correct",
         ]
           .filter(Boolean)
           .join(" ")}
       >
-        <p lang={language} className="font-heading text-[48px] font-bold leading-tight" data-testid="practice-word">
+        <p lang={language} className="font-heading text-[48px] font-bold leading-tight lg:text-[68px]" data-testid="practice-word">
           {word}
         </p>
         <button
@@ -155,7 +158,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
             initial={reduce ? false : { scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 300, damping: 12 }}
-            className="absolute -right-2 -top-4 flex h-20 w-20 items-center justify-center rounded-full bg-correct text-5xl text-white shadow-card"
+            className="absolute -right-2 -top-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#15803D] text-5xl text-white shadow-card"
           >
             ✓
           </motion.span>
@@ -238,5 +241,56 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
         </>
       )}
     </div>
+    <WordList words={s.words} outcomes={s.outcomes} index={s.index} phase={s.phase} />
+    </div>
+  );
+}
+
+/** Desktop right column: reacting owl + today's words with status (done ✓, current ●, upcoming ○). */
+function WordList({
+  words,
+  outcomes,
+  index,
+  phase,
+}: {
+  words: string[];
+  outcomes: ("correct" | "missed" | null)[];
+  index: number;
+  phase: string;
+}) {
+  const { t } = useI18n();
+  const mood = phase === "correct" ? "happy" : phase === "recording" ? "listening" : phase === "checking" ? "thinking" : "idle";
+  return (
+    <aside className="hidden flex-col gap-5 lg:col-span-5 lg:flex" aria-label={t("web_practice_list")}>
+      <Card className="flex items-center justify-center bg-soft py-6">
+        <Owl mood={mood} size={170} />
+      </Card>
+      <Card>
+        <h2 className="mb-3 font-heading text-xl font-bold">📝 {t("web_practice_list")}</h2>
+        <ol className="flex flex-col gap-2">
+          {words.map((w, i) => {
+            const state = outcomes[i] ? "done" : i === index ? "now" : "next";
+            return (
+              <li
+                key={`${w}-${i}`}
+                className={cx(
+                  "flex min-h-12 items-center gap-3 rounded-2xl px-3 font-heading text-xl",
+                  state === "now" ? "bg-primary/15 font-bold" : "bg-soft/60",
+                )}
+                aria-current={state === "now" ? "step" : undefined}
+              >
+                <span aria-hidden="true" className={cx("w-6 text-center", state === "done" && outcomes[i] === "correct" && "text-[#15803D]")}>
+                  {state === "done" ? (outcomes[i] === "correct" ? "✓" : "➜") : state === "now" ? "●" : "○"}
+                </span>
+                <span className="flex-1">{w}</span>
+                <span className="text-sm font-normal text-muted">
+                  {state === "done" ? t("web_word_done") : state === "now" ? t("web_word_now") : t("web_word_next")}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
+    </aside>
   );
 }

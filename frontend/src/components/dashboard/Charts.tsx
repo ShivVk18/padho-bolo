@@ -37,7 +37,7 @@ function ChartCard({
   testId: string;
 }) {
   return (
-    <figure className="m-0 flex flex-col gap-2 rounded-card bg-card p-4 shadow-card" data-testid={testId}>
+    <figure className="m-0 flex flex-col gap-2 rounded-card bg-card p-5 shadow-card md:p-6" data-testid={testId}>
       <figcaption className="font-heading text-lg font-semibold text-ink">{title}</figcaption>
       <div role="img" aria-label={summary}>
         {children}

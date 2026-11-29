@@ -39,7 +39,7 @@ export function KpiTile({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-col gap-1 rounded-card bg-card p-4 shadow-card" data-testid={testId}>
+    <div className="flex flex-col gap-1 rounded-card bg-card p-5 shadow-card md:p-6" data-testid={testId}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-3xl leading-none" aria-hidden="true">
           {icon}
@@ -77,7 +77,7 @@ export function KpiGrid({ data }: { data: DashboardData }) {
           : t("dash_kpi_change_same");
   const acc = pct(k.accuracy_7d);
   return (
-    <section className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label={t("dash_health")}>
+    <section className="grid h-full grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4" aria-label={t("dash_health")}>
       <KpiTile
         testId="kpi-latest"
         icon="⚡"
@@ -131,7 +131,7 @@ export function DifficultWords({ data, language }: { data: DashboardData; langua
   const [picked, setPicked] = useState<string | null>(null);
   const words = data.difficult_words;
   return (
-    <section className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-card" data-testid="difficult-words">
+    <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6" data-testid="difficult-words">
       <div>
         <h2 className="font-heading text-xl font-semibold">{t("dash_words_title")}</h2>
         {words.length > 0 && <p className="text-sm text-muted">{t("dash_words_hint")}</p>}
@@ -183,7 +183,7 @@ export function RecentAttempts({ data }: { data: DashboardData }) {
   const { t, lang } = useI18n();
   if (data.recent_attempts.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-card" data-testid="recent-attempts">
+    <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6" data-testid="recent-attempts">
       <h2 className="font-heading text-xl font-semibold">{t("dash_recent_title")}</h2>
       <ul className="flex flex-col gap-2">
         {data.recent_attempts.map((a) => {
@@ -219,7 +219,7 @@ export function RecentAttempts({ data }: { data: DashboardData }) {
 export function NextSteps({ steps }: { steps: string[] }) {
   const { t } = useI18n();
   return (
-    <section className="flex flex-col gap-3 rounded-card bg-[#EEF0FF] p-4 shadow-card" data-testid="next-steps">
+    <section className="flex flex-col gap-3 rounded-card bg-[#EEF0FF] p-5 shadow-card md:p-6" data-testid="next-steps">
       <h2 className="font-heading text-xl font-semibold">🧭 {t("dash_next_title")}</h2>
       <ol className="flex flex-col gap-2">
         {steps.map((s, i) => (

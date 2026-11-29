@@ -47,5 +47,5 @@ test("3 green readings → level 2 celebration (once)", async ({ page, request }
 
   // the dashboard shows the new level
   await page.goto("/dashboard");
-  await expect(page.getByTestId("dashboard-header")).toContainText("लेवल 2");
+  await expect(page.getByTestId("page-header")).toContainText("लेवल 2");
 });

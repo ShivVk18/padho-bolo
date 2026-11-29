@@ -6,7 +6,8 @@ import { Avatar } from "@/components/avatars/Avatar";
 import { AVATAR_IDS } from "@/components/avatars/ids";
 import { useScreenMeta } from "@/components/shell/screenMeta";
 import { ReadingLangCards } from "@/components/ReadingLang";
-import { NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
+import { NoVoiceNote, Pill } from "@/components/ui";
+import { ListenButton } from "@/components/page";
 import { Owl } from "@/components/decor";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
@@ -69,10 +70,10 @@ export default function Setup() {
             <span key={i} className={`h-3 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-soft"}`} />
           ))}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Owl mood="idle" size={88} />
           <h1 className="flex-1 font-heading text-3xl font-bold leading-tight">{t(STEP_Q[step])}</h1>
-          <SpeakerButton text={spoken} />
+          <ListenButton text={spoken} />
         </div>
         <NoVoiceNote text={spoken} />
 
@@ -102,7 +103,7 @@ export default function Setup() {
                   aria-label={t("setupNameQ")}
                   className="min-h-20 w-full rounded-card border-4 border-soft bg-card px-5 font-heading text-3xl shadow-card outline-none focus:border-periwinkle"
                 />
-                <Pill type="submit" disabled={!name.trim()} className="mt-auto w-full">
+                <Pill type="submit" disabled={!name.trim()} className="mt-2 w-full">
                   {t("next")} <span aria-hidden="true">→</span>
                 </Pill>
               </form>

@@ -175,7 +175,7 @@ describe("Practice screen", () => {
     const s = state();
     wrap(<Practice />, s, "/practice-test");
     expect(await screen.findByText("कोई कठिन शब्द नहीं! 🎉")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /कहानी पढ़ें/ }));
+    await userEvent.click(screen.getByRole("button", { name: "कहानी पढ़ें" }));
     expect(await screen.findByText("READ /")).toBeInTheDocument();
     expect(s.backend.nextPassage).toHaveBeenCalledWith(child);
   });

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useScreenMeta } from "@/components/shell/screenMeta";
 import { demoOverview } from "@/components/dashboard/demoData";
 import { OverviewList } from "@/components/dashboard/OverviewList";
+import { ListenButton, PageContainer, PageHeader } from "@/components/page";
 import { DashboardSkeleton } from "@/components/dashboard/Parts";
 import { dashboardSource } from "@/components/dashboard/useDashboardSource";
 import { OwlSays } from "@/components/ui";
@@ -28,8 +29,8 @@ export default function DashboardAll() {
   useSpeakOnEnter(spoken);
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-4 pt-2" data-testid="dashboard-all-page">
-      <h1 className="sr-only">{t("dash_all_title")}</h1>
+    <PageContainer data-testid="dashboard-all-page">
+      <PageHeader title={t("dash_all_title")} subtitle={t("web_all_sub")} actions={spoken ? <ListenButton text={spoken} /> : undefined} />
       {source === "offline" && (
         <OwlSays mood="thinking" size={110}>
           {t("dash_all_offline")}
@@ -48,6 +49,6 @@ export default function DashboardAll() {
           }}
         />
       )}
-    </div>
+    </PageContainer>
   );
 }

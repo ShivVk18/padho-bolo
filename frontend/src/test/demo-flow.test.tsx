@@ -9,7 +9,7 @@ describe("demo mode", () => {
   it("runs with no backend: home → read with the bundled passage", async () => {
     const poll = vi.fn(() => () => {});
     const { router } = renderApp("/", { poll });
-    expect(await screen.findByText("रिया")).toBeInTheDocument();
+    expect(await screen.findByText(/आज रिया की पढ़ाई तैयार है/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/home");
     expect(poll).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "आज की कहानी पढ़ें" }));

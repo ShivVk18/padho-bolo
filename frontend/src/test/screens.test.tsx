@@ -127,7 +127,7 @@ describe("Result screen", () => {
     const say = vi.fn(async () => {});
     renderResult(state({ say }));
     await vi.waitFor(() => expect(say).toHaveBeenCalledWith(result.feedback_text_hi));
-    await userEvent.click(screen.getByRole("button", { name: /फिर से सुनें/ }));
+    await userEvent.click(screen.getByTestId("listen-button"));
     expect(say).toHaveBeenCalledTimes(2);
   });
 

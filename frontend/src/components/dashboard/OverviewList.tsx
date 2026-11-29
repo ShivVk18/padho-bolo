@@ -1,5 +1,6 @@
 // All-children overview list with sort + health filter (tutor / volunteer view).
 import { useState } from "react";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
 import type { OverviewChild } from "@contracts/types";
 import { Avatar } from "@/components/avatars/Avatar";
 import { useI18n } from "@/i18n";
@@ -48,13 +49,29 @@ export function OverviewList({ rows, onOpen }: { rows: OverviewChild[]; onOpen: 
   const { t, lang } = useI18n();
   const [sort, setSort] = useState<OverviewSort>("health");
   const [filter, setFilter] = useState<OverviewFilter>("all");
-  const shown = sortFilterOverview(rows, sort, filter);
+  const [query, setQuery] = useState("");
+  const tier = useBreakpoint();
+  const needle = query.trim().toLowerCase();
+  const shown = sortFilterOverview(rows, sort, filter).filter((r) => !needle || r.name.toLowerCase().includes(needle));
   const filterLabel = (f: OverviewFilter) =>
     f === "all" ? t("dash_filter_all") : f === "new" ? t("dash_status_new") : t(HEALTH_LABEL[f]);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-card">
+      <div className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <label className="flex flex-1 items-center gap-3 font-heading text-lg">
+          <span aria-hidden="true">🔍</span>
+          <span className="sr-only">{t("web_search")}</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("web_search")}
+            className="min-h-12 w-full flex-1 rounded-full border-2 border-soft bg-cream px-4 font-heading text-lg outline-none focus-visible:border-periwinkle"
+            data-testid="overview-search"
+          />
+        </label>
         <label className="flex items-center gap-3 font-heading text-lg">
           <span>↕️ {t("dash_all_sort")}</span>
           <select
@@ -70,6 +87,7 @@ export function OverviewList({ rows, onOpen }: { rows: OverviewChild[]; onOpen: 
             ))}
           </select>
         </label>
+        </div>
         <div role="group" aria-label={t("dash_filter")} className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <button
@@ -89,7 +107,11 @@ export function OverviewList({ rows, onOpen }: { rows: OverviewChild[]; onOpen: 
       {rows.length === 0 ? (
         <p className="rounded-card bg-card p-5 text-center font-heading text-lg shadow-card">{t("dash_all_empty")}</p>
       ) : shown.length === 0 ? (
-        <p className="rounded-card bg-card p-5 text-center font-heading text-lg shadow-card">{t("dash_all_none_filter")}</p>
+        <p className="rounded-card bg-card p-5 text-center font-heading text-lg shadow-card">
+          {needle ? t("web_no_match") : t("dash_all_none_filter")}
+        </p>
+      ) : tier === "desktop" ? (
+        <OverviewTable rows={shown} sort={sort} setSort={setSort} onOpen={onOpen} />
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="overview-list">
           {shown.map((c) => (
@@ -125,6 +147,97 @@ export function OverviewList({ rows, onOpen }: { rows: OverviewChild[]; onOpen: 
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+const SORTABLE: Partial<Record<"name" | "wpm" | "health" | "active", OverviewSort>> = {
+  name: "name",
+  wpm: "wpm",
+  health: "health",
+  active: "recent",
+};
+
+/** Desktop data table: sortable headers, whole row clickable (the name is the keyboard target). */
+function OverviewTable({
+  rows,
+  sort,
+  setSort,
+  onOpen,
+}: {
+  rows: OverviewChild[];
+  sort: OverviewSort;
+  setSort: (s: OverviewSort) => void;
+  onOpen: (c: OverviewChild) => void;
+}) {
+  const { t, lang } = useI18n();
+  const head = (key: keyof typeof SORTABLE | null, label: string, align = "text-left") => {
+    const id = key ? SORTABLE[key] : undefined;
+    return (
+      <th scope="col" className={`px-3 py-3 text-sm font-semibold text-muted ${align}`} aria-sort={id && sort === id ? "descending" : undefined}>
+        {id ? (
+          <button type="button" onClick={() => setSort(id)} className="inline-flex min-h-9 items-center gap-1 rounded-lg hover:text-ink">
+            {label} <span aria-hidden="true">{sort === id ? "▼" : "↕"}</span>
+          </button>
+        ) : (
+          label
+        )}
+      </th>
+    );
+  };
+  return (
+    <div className="overflow-x-auto rounded-card bg-card p-3 shadow-card" data-testid="overview-list">
+      <table className="w-full min-w-[860px] border-separate border-spacing-y-1">
+        <thead>
+          <tr>
+            {head("name", t("web_col_name"))}
+            {head(null, t("web_col_class"))}
+            {head(null, t("web_col_level"))}
+            {head("wpm", t("web_col_last_wpm"), "text-right")}
+            {head(null, t("web_col_trend"))}
+            {head("health", t("web_col_health"))}
+            {head("active", t("web_col_active"))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => (
+            <tr
+              key={c.id}
+              onClick={() => onOpen(c)}
+              data-testid="overview-row"
+              data-child={c.id}
+              className="cursor-pointer bg-soft/40 transition hover:bg-soft"
+            >
+              <td className="rounded-l-xl px-3 py-2">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpen(c);
+                  }}
+                  aria-label={t("dash_open_child", { name: c.name })}
+                  className="flex items-center gap-3 rounded-xl text-left"
+                >
+                  <Avatar id={c.avatar} size={44} />
+                  <span className="font-heading text-lg font-bold">{c.name}</span>
+                </button>
+              </td>
+              <td className="px-3 py-2">{t("gradeLabel", { n: c.grade })}</td>
+              <td className="px-3 py-2">⭐ {c.level}</td>
+              <td className="px-3 py-2 text-right font-heading text-xl font-bold">{c.last_cwpm ?? "—"}</td>
+              <td className="px-3 py-2 font-semibold" style={{ color: TREND_COLOR[c.trend] }} data-trend={c.trend}>
+                <span aria-hidden="true">{TREND_ARROW[c.trend]}</span> {t(TREND_LABEL[c.trend])}
+              </td>
+              <td className="px-3 py-2">
+                <HealthChip status={c.health_status} />
+              </td>
+              <td className="rounded-r-xl px-3 py-2 text-sm text-muted">
+                {c.last_active ? shortDate(c.last_active, lang) : t("dash_never")}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -2,7 +2,9 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useScreenMeta } from "@/components/shell/screenMeta";
-import { DashboardView } from "@/components/dashboard/DashboardView";
+import { DashboardTitle, DashboardView } from "@/components/dashboard/DashboardView";
+import { withinRange } from "@/components/dashboard/format";
+import { PageContainer, PageHeader } from "@/components/page";
 import { demoDashboard } from "@/components/dashboard/demoData";
 import { DashboardSkeleton } from "@/components/dashboard/Parts";
 import { usePullToRefresh } from "@/components/dashboard/usePullToRefresh";
@@ -23,6 +25,7 @@ export default function Dashboard() {
   const source = dashboardSource(app);
   const language = readingLangOf(child);
   const [starting, setStarting] = useState(false);
+  const [range, setRange] = useState<7 | 30>(30);
 
   // disabled by A1's hook while the server is unreachable (and in demo)
   const q = useDashboard(source === "server" ? child : null);
@@ -61,7 +64,12 @@ export default function Dashboard() {
   if (!child) return null;
 
   return (
-    <div className="flex w-full flex-1 flex-col gap-4 pt-2" data-testid="dashboard-page">
+    <PageContainer data-testid="dashboard-page">
+      {data ? (
+        <DashboardTitle data={data} range={range} setRange={setRange} />
+      ) : (
+        <PageHeader title={t("dash_title", { name })} />
+      )}
       {(pull > 0 || (q.isFetching && !q.isLoading)) && (
         <p
           className="text-center font-heading text-muted"
@@ -98,7 +106,9 @@ export default function Dashboard() {
         </div>
       )}
 
-      {data && <DashboardView data={data} language={language} onStart={() => void startStory()} starting={starting} />}
-    </div>
+      {data && (
+        <DashboardView data={withinRange(data, range)} language={language} onStart={() => void startStory()} starting={starting} />
+      )}
+    </PageContainer>
   );
 }

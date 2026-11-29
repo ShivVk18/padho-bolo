@@ -7,7 +7,11 @@ import { Confetti } from "@/components/Confetti";
 import { Owl } from "@/components/decor";
 import { PracticeSession } from "@/components/learn/PracticeSession";
 import { useScreenMeta } from "@/components/shell/screenMeta";
-import { BouncingDots, NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
+import { Doodle } from "@/components/decor";
+import { Card, CardTitle, EmptyState, LevelChip, ListenButton, PageContainer, PageHeader } from "@/components/page";
+import { BouncingDots, NoVoiceNote, Pill } from "@/components/ui";
+import { useBreakpoint } from "@/hooks/useBreakpoint";
+import { useDashboard, useNextPassage } from "@/lib/queries";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
 import { chooseChecker, type PracticeChecker, type WordAttempt } from "@/lib/practiceEngine";
@@ -19,6 +23,7 @@ import { useApp } from "@/state/context";
 export default function Practice({ checker: checkerOverride }: { checker?: PracticeChecker } = {}) {
   const { t } = useI18n();
   const { child, demo, mode } = useApp();
+  const tier = useBreakpoint();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const story = useStartStory();
@@ -51,49 +56,71 @@ export default function Practice({ checker: checkerOverride }: { checker?: Pract
   if (words === null) {
     if (list.isError) {
       return (
-        <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
-          <Owl mood="thinking" size={120} />
-          <p role="alert" className="font-heading text-xl">
-            {t("learn_loadError")}
-          </p>
-          <Pill onClick={() => void list.refetch()}>{t("learn_retry")}</Pill>
-        </div>
+        <PageContainer>
+          <PageHeader title={t("web_practice_title")} srOnly={tier === "mobile"} />
+          <Card className="mx-auto flex w-full max-w-[880px] flex-col items-center gap-5 text-center">
+            <Owl mood="thinking" size={120} />
+            <p role="alert" className="font-heading text-xl">
+              {t("learn_loadError")}
+            </p>
+            <Pill onClick={() => void list.refetch()}>{t("learn_retry")}</Pill>
+          </Card>
+        </PageContainer>
       );
     }
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4" aria-busy="true">
-        <Owl mood="thinking" size={120} />
-        <BouncingDots />
-        <p className="font-heading text-xl">{t("learn_loading")}</p>
-      </div>
+      <PageContainer aria-busy="true">
+        <PageHeader title={t("web_practice_title")} srOnly={tier === "mobile"} />
+        <Card className="mx-auto flex w-full max-w-[880px] flex-col items-center gap-4">
+          <Owl mood="thinking" size={120} />
+          <BouncingDots />
+          <p className="font-heading text-xl">{t("learn_loading")}</p>
+        </Card>
+      </PageContainer>
     );
   }
 
   if (empty) {
     return (
-      <div className="flex flex-1 flex-col items-center gap-6 text-center" data-testid="practice-empty">
+      <PageContainer data-testid="practice-empty">
         <Confetti pieces={20} />
-        <Owl mood="happy" size={160} />
-        <h1 className="font-heading text-4xl font-bold">{t("learn_emptyTitle")}</h1>
-        <SpeakerButton text={speak} />
-        <NoVoiceNote text={speak} />
-        <div className="mt-auto flex w-full flex-col gap-3">
-          <Pill onClick={story.start} disabled={story.busy} icon={<span aria-hidden="true">📖</span>}>
-            {t("learn_readStory")}
-          </Pill>
+        <EmptyState
+          illustration={
+            <div className="relative">
+              <Owl mood="happy" size={tier === "mobile" ? 170 : 260} />
+              <Doodle type="star" color="#FAD565" size={30} className="absolute -left-2 top-6" />
+              <Doodle type="sparkle" color="#8E9BFF" size={28} className="absolute -right-1 top-2" />
+            </div>
+          }
+          title={t("learn_emptyTitle")}
+          subtitle={t("web_empty_sub", { name: child.name })}
+          actions={
+            <>
+              <Pill onClick={story.start} disabled={story.busy} icon={<span aria-hidden="true">📖</span>}>
+                {t("learn_readStory")}
+              </Pill>
+              <ListenButton text={speak} />
+            </>
+          }
+        >
+          <NoVoiceNote text={speak} />
           {story.failed && (
-            <p role="alert" className="text-center text-muted">
+            <p role="alert" className="text-muted">
               {t("learn_storyError")}
             </p>
           )}
+        </EmptyState>
+        <div className="mx-auto grid w-full max-w-[880px] gap-5 md:grid-cols-2">
+          <MasteredCard />
+          <NextSuggestion onRead={story.start} busy={story.busy} />
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <h1 className="sr-only">{t("learn_practiceTitle")}</h1>
+    <PageContainer>
+      <PageHeader title={t("web_practice_title")} subtitle={t("learn_practiceSpeak")} srOnly={tier === "mobile"} />
       <NoVoiceNote text={speak} />
       {checker.kind === "browser" && (
         <p role="note" className="rounded-card bg-soft px-4 py-3 text-center text-sm">
@@ -113,6 +140,56 @@ export default function Practice({ checker: checkerOverride }: { checker?: Pract
           {t("learn_storyError")}
         </p>
       )}
-    </div>
+    </PageContainer>
+  );
+}
+
+/** Recently mastered words (server dashboard data; hidden offline). */
+function MasteredCard() {
+  const { t } = useI18n();
+  const { child } = useApp();
+  const q = useDashboard(child);
+  const words = (q.data?.difficult_words ?? []).filter((w) => w.mastered).map((w) => w.word);
+  return (
+    <Card data-testid="mastered-words">
+      <CardTitle icon="🏅">{t("web_mastered")}</CardTitle>
+      {words.length ? (
+        <ul className="flex flex-wrap gap-2">
+          {words.map((w) => (
+            <li key={w} className="rounded-full bg-[#DCFCE7] px-4 py-1.5 font-heading text-lg font-semibold text-ink shadow-[inset_0_0_0_2px_#15803D]">
+              <span aria-hidden="true">✓</span> {w}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted">{t("web_mastered_none")}</p>
+      )}
+    </Card>
+  );
+}
+
+/** Next suggested story with level chip and a read link. */
+function NextSuggestion({ onRead, busy }: { onRead: () => void; busy: boolean }) {
+  const { t } = useI18n();
+  const { child } = useApp();
+  const q = useNextPassage(child);
+  const p = q.data;
+  return (
+    <Card data-testid="next-suggestion">
+      <CardTitle icon="📖" action={p ? <LevelChip level={p.level ?? 1} /> : undefined}>
+        {t("web_next_suggest")}
+      </CardTitle>
+      <p lang={p?.language ?? "hi"} className="line-clamp-2 font-reading text-lg leading-relaxed">
+        {p ? p.text : t("web_story_loading")}
+      </p>
+      <button
+        type="button"
+        onClick={onRead}
+        disabled={busy || !p}
+        className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-full font-heading text-lg font-semibold text-[#92400E] underline-offset-4 hover:underline disabled:opacity-50"
+      >
+        {t("web_read_link")} <span aria-hidden="true">➜</span>
+      </button>
+    </Card>
   );
 }
