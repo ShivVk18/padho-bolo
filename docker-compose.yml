@@ -2,25 +2,72 @@
 #   docker compose up --build                → http://localhost:8080
 #   docker compose --profile llm up --build  → also runs Ollama and pulls the model (optional)
 # Every variable has a default; no .env file is needed.
+#
+# First start: the one-shot `models-init` service downloads the Whisper models (WHISPER_MODEL for the final
+# score, LIVE_WHISPER_MODEL / LIVE_WHISPER_MODEL_HI for live highlighting; deduplicated) into the
+# `whisper-models` volume, then the backend
+# starts. Later starts find them in the cache and finish in seconds. ASR_MOCK=1 skips the download (CI only).
+
+x-backend-env: &backend-env
+  WHISPER_MODEL: ${WHISPER_MODEL:-small}
+  LIVE_WHISPER_MODEL: ${LIVE_WHISPER_MODEL:-base}
+  LIVE_WHISPER_MODEL_HI: ${LIVE_WHISPER_MODEL_HI:-small}
+  LIVE_ENABLED: ${LIVE_ENABLED:-true}
+  WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+  WHISPER_COMPUTE: ${WHISPER_COMPUTE:-int8}
+  ASR_MOCK: ${ASR_MOCK:-0}
+  HF_HOME: /models
 
 services:
+  models-init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: padho-bolo-backend
+    environment: *backend-env
+    volumes:
+      - whisper-models:/models
+    restart: "no"
+    # Never fails: if the download is impossible (offline), the backend still starts and retries itself.
+    command:
+      - python
+      - -c
+      - |
+        import os
+        if os.environ.get("ASR_MOCK", "0").lower() in ("1", "true", "yes"):
+            print("ASR_MOCK on: skipping Whisper download"); raise SystemExit(0)
+        from faster_whisper import WhisperModel
+        names = []
+        for n in (os.environ.get("WHISPER_MODEL", "small"), os.environ.get("LIVE_WHISPER_MODEL", "base"),
+                  os.environ.get("LIVE_WHISPER_MODEL_HI", "small")):
+            if n and n not in names:
+                names.append(n)
+        for n in names:
+            try:
+                print("Preparing Whisper model:", n, flush=True)
+                WhisperModel(n, device=os.environ.get("WHISPER_DEVICE", "cpu"), compute_type=os.environ.get("WHISPER_COMPUTE", "int8"))
+                print("Ready:", n, flush=True)
+            except Exception as e:  # noqa: BLE001
+                print("Could not prepare", n, "-", e, flush=True)
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     image: padho-bolo-backend
     restart: unless-stopped
+    depends_on:
+      models-init:
+        condition: service_completed_successfully
     environment:
-      WHISPER_MODEL: ${WHISPER_MODEL:-small}
-      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
-      WHISPER_COMPUTE: ${WHISPER_COMPUTE:-int8}
+      <<: *backend-env
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       LLM_TIMEOUT_SEC: ${LLM_TIMEOUT_SEC:-8}
       DATABASE_URL: ${DATABASE_URL:-sqlite:////data/padho.db}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
       MAX_AUDIO_SEC: ${MAX_AUDIO_SEC:-90}
-      HF_HOME: /models
+      MAX_LIVE_SESSIONS: ${MAX_LIVE_SESSIONS:-3}
     volumes:
       - whisper-models:/models
       - padho-data:/data

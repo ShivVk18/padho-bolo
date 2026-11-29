@@ -8,6 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HF_HOME=/models \
     DATABASE_URL=sqlite:////data/padho.db \
     WHISPER_MODEL=small \
+    LIVE_WHISPER_MODEL=base \
+    LIVE_WHISPER_MODEL_HI=small \
     PORT=8000
 
 RUN apt-get update \
