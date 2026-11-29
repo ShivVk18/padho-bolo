@@ -7,10 +7,11 @@ import { ListenButton, PageHeader } from "@/components/page";
 import { LevelPath } from "@/components/learn/LevelPath";
 import { NoVoiceNote, OwlSays, Pill } from "@/components/ui";
 import { useI18n } from "@/i18n";
-import { AccuracyChart, ActivityCalendar, CwpmChart, ErrorMixChart } from "./Charts";
+import { AccuracyChart } from "./Charts";
+import { CalendarCard, ErrorDonut, RecentCard, SpeedCard, SummaryCard } from "./Bento";
 import { HEALTH_BG, HEALTH_OWL } from "./format";
 import { HealthRing } from "./HealthRing";
-import { DifficultWords, KpiGrid, NextSteps, RecentAttempts } from "./Parts";
+import { DifficultWords, KpiGrid, NextSteps } from "./Parts";
 
 /** Reading-health card: big ring + owl mood + spoken summary + level path. */
 export function DashboardHeader({ data }: { data: DashboardData }) {
@@ -115,7 +116,9 @@ export function DashboardView({
   if (data.kpis.total_attempts === 0) {
     return (
       <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
-        <DashboardHeader data={data} />
+        <div className="lg:col-span-4">
+          <SummaryCard data={data} />
+        </div>
         <DashboardEmpty name={data.child.name} onStart={onStart} busy={starting} />
       </div>
     );
@@ -123,37 +126,48 @@ export function DashboardView({
   const steps = lang === "hi" ? data.next_steps_hi : data.next_steps_en;
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6" data-testid="dashboard">
-      <DashboardHeader data={data} />
-      <div className="lg:col-span-8">
-        <KpiGrid data={data} />
-      </div>
       <div className="min-w-0 lg:col-span-8">
-        <CwpmChart data={data} />
+        <SpeedCard data={data} />
       </div>
       <div className="min-w-0 lg:col-span-4">
-        <ErrorMixChart data={data} />
+        <CalendarCard data={data} />
       </div>
-      <div className="min-w-0 lg:col-span-6">
-        <ActivityCalendar data={data} />
+      <div className="min-w-0 lg:col-span-4">
+        <SummaryCard data={data} />
+      </div>
+      <div className="min-w-0 lg:col-span-4">
+        <ErrorDonut data={data} />
+      </div>
+      <div className="min-w-0 lg:col-span-4">
+        <RecentCard data={data} />
+      </div>
+      <div className="min-w-0 lg:col-span-12">
+        <KpiGrid data={data} />
       </div>
       <div className="min-w-0 lg:col-span-6">
         <DifficultWords data={data} language={language} />
       </div>
       <div className="min-w-0 lg:col-span-6">
-        <AccuracyChart data={data} />
-      </div>
-      <div className="min-w-0 lg:col-span-6">
         <NextSteps steps={steps} />
       </div>
       <div className="min-w-0 lg:col-span-12">
-        <RecentAttempts data={data} />
+        <AccuracyChart data={data} />
       </div>
       <p className="text-center text-sm text-muted lg:col-span-12">
-        🎯 {lang === "hi" ? data.benchmark.label_hi : data.benchmark.label_en} ·{" "}
+        <LevelPathInline level={data.child.level} progress={data.child.progress_to_next} /> ·{" "}
         <Link to="/dashboard/all" className="inline-flex min-h-12 items-center underline">
           {t("dash_all_link")}
         </Link>
       </p>
     </div>
+  );
+}
+
+function LevelPathInline({ level, progress }: { level: number; progress: number }) {
+  const { t } = useI18n();
+  return (
+    <span>
+      ⭐ {t("dash_level", { n: level })} · {Math.round(progress * 100)}%
+    </span>
   );
 }

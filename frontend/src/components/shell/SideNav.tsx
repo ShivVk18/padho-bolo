@@ -24,16 +24,16 @@ function itemClass(rail: boolean, active: boolean, locked: boolean): string {
   return cx(
     "group relative flex w-full items-center rounded-2xl text-left font-heading transition",
     rail ? "min-h-16 flex-col justify-center gap-0.5 px-1 text-xs font-semibold" : "min-h-12 gap-3 px-3 text-lg font-semibold",
-    active ? "bg-primary/15 text-[#92400E]" : "text-ink hover:bg-soft",
+    active ? "bg-primary text-on-primary shadow-[0_8px_20px_rgba(245,158,11,0.35)]" : "text-ink hover:bg-soft",
     locked && "opacity-50",
   );
 }
 
-function ItemBody({ item, rail, active }: { item: NavItem; rail: boolean; active: boolean }) {
+function ItemBody({ item, rail }: { item: NavItem; rail: boolean; active?: boolean }) {
   const { t, lang } = useI18n();
   return (
     <>
-      {active && !rail && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1.5 rounded-full bg-primary" />}
+      
       <span aria-hidden="true" className={cx("flex items-center justify-center", rail ? "text-2xl" : "w-8 text-2xl")}>
         {item.icon}
       </span>
@@ -60,10 +60,11 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
   const lockTitle = locked ? t("web_reading_locked") : undefined;
 
   return (
+    <div className={cx("sticky top-0 z-30 h-dvh shrink-0 p-3", rail ? "w-[104px]" : "w-[288px]")}>
     <aside
       className={cx(
-        "sticky top-0 z-30 flex h-dvh shrink-0 flex-col border-r border-ink/10 bg-card",
-        rail ? "w-20 items-center px-2 py-3" : "w-[264px] px-4 py-5",
+        "flex h-full flex-col rounded-[28px] border border-ink/5 bg-card shadow-[0_16px_40px_rgba(30,27,46,0.10)]",
+        rail ? "items-center px-2 py-3" : "px-4 py-5",
       )}
       data-testid={rail ? "icon-rail" : "sidebar"}
     >
@@ -151,5 +152,6 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
         )}
       </div>
     </aside>
+    </div>
   );
 }

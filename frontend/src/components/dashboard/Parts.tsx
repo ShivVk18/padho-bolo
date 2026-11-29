@@ -77,7 +77,7 @@ export function KpiGrid({ data }: { data: DashboardData }) {
           : t("dash_kpi_change_same");
   const acc = pct(k.accuracy_7d);
   return (
-    <section className="grid h-full grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4" aria-label={t("dash_health")}>
+    <section className="grid h-full grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4" aria-label={t("dash_health")}>
       <KpiTile
         testId="kpi-latest"
         icon="⚡"
