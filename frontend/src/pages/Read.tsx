@@ -1,20 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Owl } from "@/components/decor";
+// /read/:passageId — the child reads aloud with live highlighting (Agent 2).
+// Engines in contract order: live WebSocket → upload → Web Speech (offline) → demo (lib/live/reading.ts).
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Layout } from "@/components/Layout";
+import { ListeningOwl } from "@/components/live/ListeningOwl";
+import { LivePassage } from "@/components/live/LivePassage";
+import { useScreenMeta } from "@/components/shell/screenMeta";
+import { useBackGuard } from "@/components/shell/useBackGuard";
 import { MicIcon, NoVoiceNote, Pill, SoundWave, SpeakerButton, StopIcon } from "@/components/ui";
-import { DEMO_LISTEN_MS } from "@/data/demo";
+import { DEMO_LISTEN_MS, demoLiveScript } from "@/data/demo";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n, type MessageKey } from "@/i18n";
-import { isRecordingSupported, Recorder } from "@/lib/recorder";
-import { speaker } from "@/lib/tts";
+import { formatElapsed } from "@/lib/live/format";
+import { highlightReducer, initialHighlight } from "@/lib/live/highlight";
+import { newClientId } from "@/lib/live/offline";
+import { browserEnv, chooseStrategy, LiveReading, type ReadingError, type Strategy } from "@/lib/live/reading";
+import { usePassage } from "@/lib/queries";
 import { readingLangOf } from "@/lib/service";
-import { BrowserListener, isWebSpeechSupported, type ListenError } from "@/lib/webspeech";
+import { registerSession } from "@/lib/sessions";
+import { tokenise } from "@/lib/scoring";
+import { speaker } from "@/lib/tts";
+import type { ListenError } from "@/lib/webspeech";
 import { useApp } from "@/state/context";
 
-type Phase = "idle" | "starting" | "listening" | "stopping";
+type Phase = "idle" | "preparing" | "countdown" | "recording";
 
-const ERROR_KEY: Record<ListenError, MessageKey> = {
+const LISTEN_ERROR_KEY: Record<ListenError, MessageKey> = {
   "no-speech": "noSpeech",
   "not-allowed": "micDenied",
   network: "networkErr",
@@ -22,190 +33,250 @@ const ERROR_KEY: Record<ListenError, MessageKey> = {
   other: "errorGeneric",
 };
 
+const NOTE_KEY: Partial<Record<Strategy, MessageKey>> = {
+  upload: "live_uploadNote",
+  webspeech: "live_offlineNote",
+  demo: "live_demoNote",
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export default function Read() {
-  const { t } = useI18n();
-  const { child, passage, loadPassage, mode, startAssess, say } = useApp();
+  const { passageId = "" } = useParams();
+  const { t, lang } = useI18n();
+  const { child, children, backend, mode, demo, connection, say } = useApp();
   const navigate = useNavigate();
-  const location = useLocation();
-  const keepPassage = (location.state as { keep?: boolean } | null)?.keep === true;
+
+  const passageQ = usePassage(passageId);
+  const passage = passageQ.data ?? null;
 
   const [phase, setPhase] = useState<Phase>("idle");
+  const [count, setCount] = useState<3 | 2 | 1>(3);
   const [level, setLevel] = useState(0);
-  const [help, setHelp] = useState<MessageKey | null>(null);
-  const [loadError, setLoadError] = useState(false);
-  // Retrying the same story is only valid if it is still in the child's reading language.
-  const [ready, setReady] = useState(keepPassage && !!passage && passage.language === readingLangOf(child));
+  const [elapsed, setElapsed] = useState(0);
+  const [strategy, setStrategy] = useState<Strategy | null>(null);
+  const [lost, setLost] = useState(false);
+  const [help, setHelp] = useState<string | null>(null);
+  const [hl, dispatch] = useReducer(highlightReducer, undefined, () => initialHighlight(0));
 
-  const recorder = useRef<Recorder | null>(null);
-  const listener = useRef<BrowserListener | null>(null);
-  const demoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reading = useRef<LiveReading | null>(null);
+  const sessionRef = useRef<string>("");
+  const startedAt = useRef(0);
+  const finishRef = useRef<() => void>(() => {});
 
-  // Fresh passage each visit (unless retrying the same story).
+  // Reset the highlight whenever the passage changes.
   useEffect(() => {
-    if (ready) return;
-    let alive = true;
-    loadPassage()
-      .then((p) => alive && (p ? setReady(true) : setLoadError(true)))
-      .catch(() => alive && setLoadError(true));
-    return () => {
-      alive = false;
-    };
-  }, [ready, loadPassage]);
+    if (passage) dispatch({ type: "reset", total: tokenise(passage.text).length });
+  }, [passage]);
 
-  // Release mic / recognition when leaving the screen.
+  // Leaving the screen before stopping discards everything (no attempt saved).
   useEffect(
     () => () => {
-      recorder.current?.cancel();
-      listener.current?.abort();
-      clearTimeout(demoTimer.current);
+      reading.current?.cancel();
+      reading.current = null;
     },
     [],
   );
 
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const id = setInterval(() => setElapsed(Date.now() - startedAt.current), 250);
+    return () => clearInterval(id);
+  }, [phase]);
+
   const spoken = child ? t("readSpeak", { name: child.name }) : "";
-  useSpeakOnEnter(spoken, ready);
+  useScreenMeta({ title: t("live_title"), speak: spoken });
+  useSpeakOnEnter(spoken, !!passage && phase === "idle");
+
+  const busy = phase !== "idle";
+  useBackGuard({
+    when: busy,
+    onConfirmLeave: () => {
+      reading.current?.cancel();
+      reading.current = null;
+    },
+  });
 
   const showHelp = useCallback(
-    (key: MessageKey) => {
-      setHelp(key);
-      void say(t(key));
+    (text: string) => {
+      setHelp(text);
+      void say(text);
     },
-    [say, t],
+    [say],
   );
 
-  const goCheck = useCallback(
-    (input: Parameters<typeof startAssess>[0]) => {
-      startAssess(input);
-      navigate("/checking", { replace: true });
+  const explain = useCallback(
+    (e: ReadingError) => {
+      if (e.kind === "mic") return showHelp(t(e.reason === "denied" ? "micDenied" : "micUnsupported"));
+      if (e.kind === "server") return showHelp((lang === "hi" ? e.message_hi : e.message_en) || t("errorGeneric"));
+      if (e.kind === "listen") return showHelp(t(LISTEN_ERROR_KEY[e.error]));
+      return showHelp(t("openInChrome"));
     },
-    [startAssess, navigate],
+    [lang, showHelp, t],
   );
 
-  const finishRecording = useCallback(async () => {
-    const r = recorder.current;
-    if (!r) return;
-    setPhase("stopping");
-    try {
-      const res = await r.stop();
-      recorder.current = null;
-      goCheck({ audio: res.blob });
-    } catch {
-      setPhase("idle");
-      showHelp("errorGeneric");
-    }
-  }, [goCheck, showHelp]);
-
-  const finishListening = useCallback(async () => {
-    const l = listener.current;
-    if (!l) return;
-    setPhase("stopping");
-    const res = await l.stop();
-    listener.current = null;
-    goCheck({ listen: res });
-  }, [goCheck]);
+  const finish = useCallback(() => {
+    const r = reading.current;
+    if (!r || !child || !passage) return;
+    reading.current = null; // the session now lives in lib/sessions.ts, not in this screen
+    const { promise, retry } = r.stop();
+    registerSession({ id: sessionRef.current, childId: child.id, passageId: passage.id, promise, retry });
+    navigate(`/checking/${sessionRef.current}`, { replace: true });
+  }, [child, passage, navigate]);
+  useEffect(() => {
+    finishRef.current = finish;
+  }, [finish]);
 
   const start = async () => {
-    speaker.cancel(); // never record our own voice
+    if (!child || !passage || busy) return;
+    speaker.cancel();
     setHelp(null);
-    if (mode === "demo") {
-      setPhase("listening");
-      demoTimer.current = setTimeout(() => goCheck({}), DEMO_LISTEN_MS);
-      return;
-    }
-    if (mode === "server") {
-      if (!isRecordingSupported()) return showHelp("micUnsupported");
-      const r = new Recorder();
-      r.onLevel = setLevel;
-      r.onAutoStop = () => void finishRecording();
-      recorder.current = r;
-      setPhase("starting");
-      try {
-        await r.start();
-        setPhase("listening");
-      } catch (e) {
-        recorder.current = null;
-        setPhase("idle");
-        const name = (e as { name?: string })?.name;
-        showHelp(name === "NotAllowedError" || name === "SecurityError" ? "micDenied" : "micUnsupported");
-      }
-      return;
-    }
-    // browser fallback
-    if (!isWebSpeechSupported()) return showHelp("openInChrome");
-    const l = new BrowserListener();
-    l.onError = (err) => {
-      if (err === "not-allowed" || err === "network" || err === "unsupported") {
-        listener.current = null;
-        l.abort();
-        setPhase("idle");
-      }
-      showHelp(ERROR_KEY[err]);
+    setLost(false);
+    dispatch({ type: "reset", total: tokenise(passage.text).length });
+    const chosen = chooseStrategy({ demo, mode, connection, ...browserEnv() });
+    if (chosen === "unsupported") return showHelp(t("openInChrome"));
+    sessionRef.current = newClientId();
+    const r = new LiveReading({
+      child,
+      passage,
+      strategy: chosen,
+      backend,
+      sessionId: sessionRef.current,
+      clientAttemptId: newClientId(),
+      demoScript: chosen === "demo" ? demoLiveScript(readingLangOf(child), DEMO_LISTEN_MS) : undefined,
+      demoDurationMs: DEMO_LISTEN_MS,
+    });
+    r.on = {
+      highlight: dispatch,
+      level: setLevel,
+      autoStop: () => finishRef.current(),
+      strategy: (s) => {
+        setStrategy(s);
+        setLost(true);
+      },
+      notice: (e) => {
+        if (e.kind === "listen" && (e.error === "not-allowed" || e.error === "network" || e.error === "unsupported")) {
+          reading.current?.cancel();
+          reading.current = null;
+          setPhase("idle");
+        }
+        explain(e);
+      },
     };
-    l.onAutoStop = () => void finishListening();
-    l.onActivity = (a) => setLevel(a ? 0.7 : 0.1);
-    listener.current = l;
+    reading.current = r;
+    setStrategy(chosen);
+    setPhase("preparing");
     try {
-      l.start(passage?.language === "en" ? "en-IN" : "hi-IN");
-      setPhase("listening");
-    } catch {
-      listener.current = null;
-      showHelp("openInChrome");
+      await r.prepare();
+    } catch (e) {
+      if (reading.current === r) reading.current = null;
+      r.cancel();
+      setPhase("idle");
+      explain(e as ReadingError);
+      return;
     }
+    // 3-2-1, spoken. Frames are gated off until the countdown ends.
+    setPhase("countdown");
+    for (const n of [3, 2, 1] as const) {
+      if (reading.current !== r) return;
+      setCount(n);
+      void say(t(`live_count_${n}`));
+      await sleep(1000);
+    }
+    if (reading.current !== r) return;
+    speaker.cancel(); // never record our own voice
+    try {
+      await r.begin();
+    } catch (e) {
+      if (reading.current === r) reading.current = null;
+      r.cancel();
+      setPhase("idle");
+      explain(e as ReadingError);
+      return;
+    }
+    startedAt.current = Date.now();
+    setElapsed(0);
+    setPhase("recording");
   };
 
-  const stop = () => {
-    if (mode === "demo") {
-      clearTimeout(demoTimer.current);
-      goCheck({});
-    } else if (recorder.current) void finishRecording();
-    else if (listener.current) void finishListening();
-  };
+  if (children !== null && !child) return <Navigate to="/" replace />;
 
-  const listening = phase === "listening" || phase === "stopping";
+  const recording = phase === "recording";
+  const note = lost && strategy === "upload" ? "live_lostNote" : strategy ? NOTE_KEY[strategy] : undefined;
+  const language = passage?.language ?? readingLangOf(child);
 
   return (
     <Layout>
-      <div className="flex flex-1 flex-col gap-5">
+      <div className="flex flex-1 flex-col gap-4">
         <div className="flex items-center gap-3">
-          <Owl mood={listening ? "listening" : "idle"} size={84} />
-          <p className="flex-1 font-heading text-2xl font-semibold" aria-live="polite">
-            {listening ? t("listening") : child?.name}
-          </p>
-          {!listening && spoken && <SpeakerButton text={spoken} />}
+          <ListeningOwl level={level} listening={recording} />
+          <div className="flex-1" aria-live="polite">
+            <p className="font-heading text-2xl font-semibold">
+              {recording ? t("listening") : phase === "preparing" ? t("live_connecting") : child?.name}
+            </p>
+            {recording && (
+              <p className="font-heading text-lg text-muted" aria-label={t("live_elapsed", { time: formatElapsed(elapsed) })}>
+                ⏱ {formatElapsed(elapsed)}
+              </p>
+            )}
+          </div>
+          {phase === "idle" && spoken && <SpeakerButton text={spoken} />}
         </div>
-        {!listening && <NoVoiceNote text={spoken} />}
+        {phase === "idle" && <NoVoiceNote text={spoken} />}
 
-        <article className="rounded-card bg-card px-5 py-6 shadow-card" aria-busy={!ready}>
-          {ready && passage ? (
-            passage.language === "en" ? (
-              <p className="font-heading text-[30px] font-medium leading-[1.7] tracking-[0.01em] text-ink" lang="en">
-                {passage.text}
-              </p>
-            ) : (
-              <p className="font-reading text-[30px] leading-[1.9] text-ink" lang="hi">
-                {passage.text}
-              </p>
-            )
-          ) : loadError ? (
-            <p className="font-heading text-xl">{t("errorGeneric")}</p>
+        <article
+          className="relative max-h-[55vh] overflow-y-auto rounded-card bg-card px-5 py-6 shadow-card"
+          aria-busy={!passage}
+        >
+          {passage ? (
+            <LivePassage
+              text={passage.text}
+              language={language}
+              statuses={hl.statuses}
+              current={hl.current}
+              active={recording}
+            />
+          ) : passageQ.isError ? (
+            <div className="flex flex-col items-start gap-3">
+              <p className="font-heading text-xl">{t("live_passageMissing")}</p>
+              <Pill tone="soft" onClick={() => navigate("/home", { replace: true })}>
+                {t("live_goHome")}
+              </Pill>
+            </div>
           ) : (
             <p className="font-heading text-xl text-muted">{t("loading")}</p>
           )}
+          {phase === "countdown" && (
+            <div
+              className="absolute inset-0 flex items-center justify-center rounded-card bg-cream/85"
+              role="status"
+              aria-label={t(`live_count_${count}`)}
+              data-testid="countdown"
+            >
+              <span className="font-heading text-[120px] font-bold leading-none text-primary">{count}</span>
+            </div>
+          )}
         </article>
+
+        {note && busy && (
+          <p className="rounded-card bg-soft px-4 py-2 text-base text-ink" role="note" data-testid="live-note">
+            {t(note)}
+          </p>
+        )}
 
         {help && (
           <div role="alert" className="flex items-center gap-3 rounded-card bg-[#FEF3C7] p-4">
-            <p className="flex-1 font-heading text-lg">{t(help)}</p>
-            <SpeakerButton text={t(help)} />
+            <p className="flex-1 font-heading text-lg">{help}</p>
+            <SpeakerButton text={help} />
           </div>
         )}
 
         <div className="mt-auto flex flex-col items-center gap-3">
-          {listening ? (
+          {recording ? (
             <>
-              <SoundWave level={mode === "server" ? level : undefined} />
+              <SoundWave level={strategy === "ws" || strategy === "upload" ? level : undefined} />
               <p className="text-muted">{t("readHint")}</p>
-              <Pill tone="periwinkle" className="w-full" icon={<StopIcon />} onClick={stop} disabled={phase === "stopping"}>
+              <Pill tone="periwinkle" className="w-full" icon={<StopIcon />} onClick={finish} aria-label={t("readStop")}>
                 {t("readStop")}
               </Pill>
             </>
@@ -214,9 +285,10 @@ export default function Read() {
               className="w-full"
               icon={<MicIcon size={30} />}
               onClick={() => void start()}
-              disabled={!ready || phase === "starting"}
+              disabled={!passage || !child || busy}
+              aria-label={t("readStart")}
             >
-              {t("readStart")}
+              {busy ? t("live_getReady") : t("readStart")}
             </Pill>
           )}
         </div>
