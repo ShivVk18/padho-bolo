@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import asr, db
+from app import asr, db, live
 from app.config import settings
 from app.routes import assess, attempts, children, dashboard, health, level, passages, practice, progress, ws
 from app.routes.errors import install_error_handlers
@@ -24,9 +24,11 @@ async def lifespan(_: FastAPI):
     db.init_db()  # create tables + seed passages if empty
     if settings.ASR_PRELOAD:
         asr.start_background_load()  # /api/health reports "loading" until ready
+    live.start()  # fast live model in the background (A2; no-op with ASR_MOCK / LIVE_ENABLED=0 / no preload)
     log.info("Padho Bolo backend %s started (whisper=%s, live=%s, mock=%s, llm=%s/%s)", settings.VERSION,
              settings.WHISPER_MODEL, settings.LIVE_WHISPER_MODEL, settings.ASR_MOCK, "on" if settings.LLM_ENABLED else "off", settings.OLLAMA_MODEL)
     yield
+    live.shutdown()
 
 
 app = FastAPI(title="Padho Bolo API", version=settings.VERSION, lifespan=lifespan)

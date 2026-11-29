@@ -192,6 +192,128 @@ def transcribe(wav_path: str, language: str = "hi", expected_text: str | None = 
     return words
 
 
+# ---------------------------------------------------------------------------
+# v3 (Agent 2): in-memory (numpy) transcription + the fast LIVE model
+# ---------------------------------------------------------------------------
+
+def _words_from_segments(segments) -> list[dict]:
+    words: list[dict] = []
+    for seg in segments:  # generator: decoding happens while iterating
+        for w in seg.words or []:
+            text = (w.word or "").strip()
+            if not text:
+                continue
+            words.append({
+                "word": text,
+                "start": round(float(w.start), 3),
+                "end": round(float(w.end), 3),
+                "prob": round(float(w.probability), 4) if w.probability is not None else None,
+            })
+    return words
+
+
+def transcribe_array(audio, language: str = "hi", *, live: bool = False) -> list[dict]:
+    """Transcribe float32 mono 16 kHz samples (numpy array in [-1, 1]); nothing touches disk.
+
+    live=False: the main WHISPER_MODEL with exactly the POST /api/assess settings (beam_size=5).
+    live=True:  the fast LIVE_WHISPER_MODEL, beam_size=1 (highlighting only, never a score).
+    Never passes initial_prompt / hotwords. Blocking: run in a thread.
+    Raises AsrNotReady if the requested model is not loaded. (ASR_MOCK callers use mock_words.)
+    """
+    model = get_live_model_if_ready() if live else _model
+    if model is None:
+        if live:
+            raise AsrNotReady("Live Whisper is not ready")
+        if _status == "error":
+            raise AsrNotReady("Whisper failed to load")
+        raise AsrNotReady("Whisper is still loading")
+    if language not in SUPPORTED_LANGUAGES:
+        language = "hi"
+    if getattr(audio, "size", 0) == 0:
+        return []
+    segments, _info = model.transcribe(
+        audio,
+        language=language,
+        task="transcribe",
+        word_timestamps=True,
+        vad_filter=True,
+        beam_size=1 if live else 5,
+        temperature=0,
+        condition_on_previous_text=False,
+    )
+    words = _words_from_segments(segments)
+    if language == "hi" and not live:
+        _warn_if_not_devanagari(words)
+    return words
+
+
+_live_model: Any = None
+_live_lock = threading.Lock()
+_live_thread: threading.Thread | None = None
+
+
+def _same_as_main() -> bool:
+    return (settings.LIVE_WHISPER_MODEL == settings.WHISPER_MODEL
+            and settings.WHISPER_COMPUTE == "int8")
+
+
+def get_live_model_if_ready() -> Any:
+    """The live model, or None. Reuses the main model when both are configured the same."""
+    if _live_model is not None:
+        return _live_model
+    if _same_as_main() and _model is not None:
+        return _model
+    return None
+
+
+def load_live_model() -> Any:
+    """Load the fast live model synchronously (int8 on WHISPER_DEVICE). Updates live_status."""
+    global _live_model
+    if _live_model is not None:
+        return _live_model
+    with _live_lock:
+        if _live_model is None:
+            set_live_status("loading")
+            try:
+                if _same_as_main():
+                    _live_model = get_model()
+                else:
+                    from faster_whisper import WhisperModel
+
+                    log.info("Loading live Whisper model %r (int8)", settings.LIVE_WHISPER_MODEL)
+                    _live_model = WhisperModel(
+                        settings.LIVE_WHISPER_MODEL,
+                        device=settings.WHISPER_DEVICE,
+                        compute_type="int8",
+                        download_root=settings.WHISPER_DOWNLOAD_ROOT,
+                    )
+            except Exception:  # noqa: BLE001
+                set_live_status("error")
+                log.exception("Live Whisper failed to load (live highlighting off; final scoring unaffected)")
+                raise
+            set_live_status("ready")
+            log.info("Live Whisper model ready")
+    return _live_model
+
+
+def start_live_background_load() -> None:
+    """Called from the app lifespan. No-op with ASR_MOCK or LIVE_ENABLED=False."""
+    global _live_thread
+    if settings.ASR_MOCK or not settings.LIVE_ENABLED:
+        return
+    if _live_model is not None or (_live_thread is not None and _live_thread.is_alive()):
+        return
+
+    def run():
+        try:
+            load_live_model()
+        except Exception:  # noqa: BLE001 — status already "error"
+            pass
+
+    _live_thread = threading.Thread(target=run, name="whisper-live-loader", daemon=True)
+    _live_thread.start()
+
+
 def _warn_if_not_devanagari(words: list[dict]) -> None:
     """Multilingual Whisper sometimes writes Hindi speech in Urdu (Perso-Arabic) script.
 
@@ -206,7 +328,8 @@ def _warn_if_not_devanagari(words: list[dict]) -> None:
                     arabic, len(words), settings.WHISPER_MODEL)
 
 
-def _reset_for_tests(model: Any = None, status_value: Status = "loading") -> None:
+def _reset_for_tests(model: Any = None, status_value: Status = "loading", live_model: Any = None) -> None:
     """Test helper: install a fake model (or clear it) and set the status."""
-    global _model, _status, _error
+    global _model, _status, _error, _live_model
     _model, _status, _error = model, status_value, None
+    _live_model = live_model
