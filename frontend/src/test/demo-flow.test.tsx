@@ -13,8 +13,9 @@ describe("demo mode", () => {
     expect(router.state.location.pathname).toBe("/home");
     expect(poll).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "आज की कहानी पढ़ें" }));
-    expect(await screen.findByText(/सोनू अपनी दादी के साथ बाज़ार गया/)).toBeInTheDocument();
-    expect(router.state.location.pathname).toMatch(/^\/read\/\d+$/);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/read\/\d+$/));
+    // the bundled demo passage (A2's reader may split it into one element per word)
+    await waitFor(() => expect(document.getElementById("main")?.textContent?.replace(/\s+/g, "")).toContain("सोनूअपनीदादीकेसाथबाज़ारगया"));
     expect(screen.getByTestId("connection-pill")).toHaveAttribute("data-connection", "demo");
     expect(screen.queryByTestId("bottom-nav")).toBeNull();
   });
