@@ -1,6 +1,8 @@
 // One reading, any engine. Picks the path in the contract's fallback order
 // (contracts/ws-protocol.md "Client fallbacks"): live WebSocket → upload → Web Speech → demo.
 // No React here, so the order and handoffs are unit-testable with fakes.
+import { tokenise } from "@/lib/scoring";
+import { asrReady, mergeWords, pcm16ToFloat32, transcribe } from "@/lib/browserAI";
 import type { AssessResult, Child, Passage } from "@contracts/types";
 import { MicCapture, isPcmCaptureSupported } from "@/lib/audio/capture";
 import { encodeWav } from "@/lib/audio/wav";
@@ -12,7 +14,8 @@ import { BrowserListener, isWebSpeechSupported, type ListenError, type ListenRes
 import { expectedKeys, heardKeys, type HighlightAction } from "./highlight";
 import { LiveSocket, LiveSocketError, type WsCtor } from "./socket";
 
-export type Strategy = "ws" | "upload" | "webspeech" | "demo";
+/** v4 "browser": offline with the in-browser Whisper ready (private; replaces Web Speech). */
+export type Strategy = "ws" | "upload" | "webspeech" | "browser" | "demo";
 
 export interface StrategyEnv {
   demo: boolean;
@@ -22,24 +25,30 @@ export interface StrategyEnv {
   pcmSupported: boolean;
   recorderSupported: boolean;
   webSpeechSupported: boolean;
+  /** v4: the in-browser Whisper model is loaded */
+  browserAsr?: boolean;
 }
 
 /** Pure: which engine to start with. "unsupported" → ask the parent to open the app in Chrome. */
 export function chooseStrategy(env: StrategyEnv): Strategy | "unsupported" {
   if (env.demo || env.mode === "demo" || env.connection === "demo") return "demo";
   const offline = env.mode === "browser" || env.connection === "offline";
-  if (offline) return env.webSpeechSupported ? "webspeech" : "unsupported";
+  if (offline) {
+    if (env.browserAsr && env.pcmSupported) return "browser"; // private, on-device
+    return env.webSpeechSupported ? "webspeech" : "unsupported";
+  }
   if (env.wsSupported && env.pcmSupported) return "ws";
   if (env.pcmSupported || env.recorderSupported) return "upload";
   return env.webSpeechSupported ? "webspeech" : "unsupported";
 }
 
-export function browserEnv(): Pick<StrategyEnv, "wsSupported" | "pcmSupported" | "recorderSupported" | "webSpeechSupported"> {
+export function browserEnv(): Pick<StrategyEnv, "wsSupported" | "pcmSupported" | "recorderSupported" | "webSpeechSupported" | "browserAsr"> {
   return {
     wsSupported: typeof WebSocket !== "undefined",
     pcmSupported: isPcmCaptureSupported(),
     recorderSupported: isRecordingSupported(),
     webSpeechSupported: isWebSpeechSupported(),
+    browserAsr: asrReady(),
   };
 }
 
@@ -176,7 +185,8 @@ export class LiveReading {
       url: this.opts.wsUrl,
     });
     socket.on = {
-      partial: (m) => this.on.highlight?.({ type: "partial", words: m.words, current_index: m.current_index }),
+      // Once the in-browser model is highlighting (faster, on-device), server partials are ignored.
+      partial: (m) => !this.browserLive && this.on.highlight?.({ type: "partial", words: m.words, current_index: m.current_index }),
       stopping: () => this.autoStop(),
       lost: () => this.switchToUpload(),
     };
@@ -225,7 +235,37 @@ export class LiveReading {
           return;
         }
         if (this.capture) this.capture.gate = true;
+        this.startBrowserLive();
     }
+  }
+
+  /** v4 hybrid: every 2 s transcribe the last ~8 s on this device and drive the highlighting. */
+  private browserHeard: string[] = [];
+  private browserLive = false;
+  private browserBusy = false;
+  private startBrowserLive() {
+    if (!asrReady()) return;
+    const lang = this.opts.passage.language === "en" ? "en" : "hi";
+    const tick = async () => {
+      if (this.finished) return;
+      if (!this.browserBusy && this.frames.length) {
+        this.browserBusy = true;
+        try {
+          const text = await transcribe(pcm16ToFloat32(this.frames.slice(-32)), lang, 20_000);
+          if (!this.finished) {
+            this.browserHeard = mergeWords(this.browserHeard, heardKeys(text));
+            this.browserLive = true;
+            this.on.highlight?.({ type: "heard", expected: this.expected, heard: this.browserHeard });
+          }
+        } catch {
+          /* live highlighting is best-effort; the final score never depends on it */
+        } finally {
+          this.browserBusy = false;
+        }
+      }
+      if (!this.finished) this.timers.push(setTimeout(() => void tick(), 2000));
+    };
+    this.timers.push(setTimeout(() => void tick(), 2000));
   }
 
   private beginDemo() {
@@ -254,7 +294,8 @@ export class LiveReading {
   private onLevel(level: number, r: number) {
     this.on.level?.(level);
     // The server auto-stops the live path; locally we only need it for the upload path.
-    if (this.begun && !this.finished && this.strategy === "upload" && this.silence.push(r, this.now())) this.autoStop();
+    if (this.begun && !this.finished && (this.strategy === "upload" || this.strategy === "browser") && this.silence.push(r, this.now()))
+      this.autoStop();
   }
 
   private switchToUpload() {
@@ -273,7 +314,7 @@ export class LiveReading {
   stop(): { promise: Promise<SessionOutcome>; retry?: () => Promise<SessionOutcome> } {
     if (this.finished) return { promise: Promise.reject(new Error("already_stopped")) };
     // Stop the mic first: it flushes the last partial frame to the socket and the local copy.
-    if (this.strategy === "ws" || this.strategy === "upload") this.capture?.stop();
+    if (this.strategy === "ws" || this.strategy === "upload" || this.strategy === "browser") this.capture?.stop();
     this.finished = true;
     this.clearTimers();
     switch (this.strategy) {
@@ -285,6 +326,22 @@ export class LiveReading {
         const promise = (l ? l.stop() : Promise.resolve(undefined)).then((listen) =>
           this.assessVia({ listen }).then((result) => ({ routeId: `local-${result.attempt_id}`, result })),
         );
+        return { promise };
+      }
+      case "browser": {
+        // Private offline check: transcribe the whole reading on this device, then score locally.
+        const frames = this.frames;
+        this.frames = [];
+        const lang = this.opts.passage.language === "en" ? "en" : "hi";
+        const durationSec = frames.reduce((n, f) => n + f.byteLength / 2, 0) / 16000;
+        const promise = transcribe(pcm16ToFloat32(frames), lang, 180_000)
+          .then((text) => {
+            const toks = tokenise(text);
+            const step = durationSec / Math.max(1, toks.length);
+            const words = toks.map((word, i) => ({ word, start: i * step, end: (i + 1) * step, prob: null }));
+            return this.assessVia({ listen: { words, durationSec, transcript: text } });
+          })
+          .then((result) => ({ routeId: `local-${result.attempt_id}`, result }));
         return { promise };
       }
       case "ws":

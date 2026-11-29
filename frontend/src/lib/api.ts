@@ -151,6 +151,12 @@ export const api = {
   login: (body: { login: string; password: string }) => request<AuthResponse>("/auth/login", { method: "POST", json: body }),
   logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   me: () => request<User>("/auth/me"),
+  storyPrompt: (childId: number) =>
+    request<{ language: ReadingLanguage; level: number; targets: string[]; min_words: number; max_words: number; system: string; prompt: string }>(
+      `/passages/story-prompt?child_id=${childId}`,
+    ),
+  saveGenerated: (body: { child_id: number; text: string; targets: string[] }) =>
+    request<Passage>("/passages/generated", { method: "POST", json: body }),
   health: (signal?: AbortSignal) => request<Health>("/health", { timeoutMs: 4000, signal }),
   listChildren: () => request<Child[]>("/children"),
   createChild: (c: ChildCreate) => request<Child>("/children", { method: "POST", json: c }),

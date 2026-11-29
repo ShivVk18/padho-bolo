@@ -37,6 +37,7 @@ const LISTEN_ERROR_KEY: Record<ListenError, MessageKey> = {
 const NOTE_KEY: Partial<Record<Strategy, MessageKey>> = {
   upload: "live_uploadNote",
   webspeech: "live_offlineNote",
+  browser: "live_browserNote",
   demo: "live_demoNote",
 };
 

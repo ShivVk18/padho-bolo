@@ -5,6 +5,7 @@ import { LangToggle } from "@/components/LangToggle";
 import { ReadingLangSwitch } from "@/components/ReadingLang";
 import { useScreenMeta } from "@/components/shell/screenMeta";
 import { Avatar } from "@/components/avatars/Avatar";
+import { BrowserAICard } from "@/components/BrowserAICard";
 import { ListenButton, PageContainer, PageHeader } from "@/components/page";
 import { NoVoiceNote, Pill } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
@@ -130,6 +131,7 @@ export default function Settings() {
       </div>
       <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-24 lg:col-span-5">
         <ServerStatusPanel />
+        <BrowserAICard />
       </div>
       </div>
     </PageContainer>

@@ -23,6 +23,8 @@ import { useLearnLevel, useLearnPractice } from "@/lib/practiceQueries";
 import { useDashboard, useNextPassage, useProgress } from "@/lib/queries";
 import { readingLangOf } from "@/lib/service";
 import { useApp } from "@/state/context";
+import { useBrowserAI } from "@/lib/browserAI";
+import { createBrowserStory } from "@/lib/browserAI/story";
 
 function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -119,6 +121,7 @@ export default function Home() {
               {t("learn_storyError")}
             </p>
           )}
+          <AIStoryButton />
           <section aria-label={t("readingLanguage")} className="flex flex-col gap-2 border-t border-soft pt-4">
             <p className="font-heading text-base font-semibold text-muted">{t("readingLanguage")}</p>
             <ReadingLangSwitch />
@@ -180,6 +183,37 @@ export default function Home() {
         </p>
       )}
     </PageContainer>
+  );
+}
+
+/** v4: a brand-new story with the child's practice words, written by the open LLM in this browser. */
+function AIStoryButton() {
+  const { t } = useI18n();
+  const { child, connection, say } = useApp();
+  const navigate = useNavigate();
+  const llm = useBrowserAI((s) => s.llm);
+  const [busy, setBusy] = useState(false);
+  if (llm !== "ready" || !child || connection === "offline" || connection === "demo") return null;
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        void say(t("ai_writing"));
+        try {
+          const p = await createBrowserStory(child.id);
+          navigate(`/read/${p.id}`);
+        } catch {
+          void say(t("ai_story_failed"));
+          setBusy(false);
+        }
+      }}
+      className="inline-flex min-h-14 items-center gap-2 self-start rounded-full border-2 border-periwinkle bg-[#EEF0FF] px-6 font-heading text-lg font-semibold hover:brightness-95 disabled:opacity-60"
+      data-testid="ai-story"
+    >
+      <span aria-hidden="true">✨</span> {busy ? t("ai_writing") : t("ai_new_story")}
+    </button>
   );
 }
 
