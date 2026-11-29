@@ -48,6 +48,7 @@ CLOSE_NORMAL, CLOSE_POLICY, CLOSE_INTERNAL, CLOSE_TRY_AGAIN = 1000, 1008, 1011, 
 ERROR_CLOSE = {
     "BUSY": CLOSE_TRY_AGAIN,
     "child_not_found": CLOSE_POLICY,
+    "auth_required": CLOSE_POLICY,
     "passage_not_found": CLOSE_POLICY,
     "bad_message": CLOSE_POLICY,
     "asr_loading": CLOSE_TRY_AGAIN,
@@ -252,9 +253,18 @@ def finalize(s: ReadingSession, words: list[dict]) -> dict:
                                                 source="live", started_at=s.started_at)
 
 
-def _load_ids(child_id: int, passage_id: int) -> tuple[str, str]:
+def _load_ids(child_id: int, passage_id: int, token: Optional[str] = None) -> tuple[str, str]:
+    from app import auth
+
     with Session(db.engine) as dbs:
-        if db.get_child(dbs, child_id) is None:
+        child = db.get_child(dbs, child_id)
+        if settings.AUTH_REQUIRED:  # v4: the token comes in the start message (browsers can't set WS headers)
+            user = auth.user_for_token(dbs, token)
+            if user is None:
+                raise SessionError("auth_required")
+            if child is not None and child.user_id != user.id:
+                child = None
+        if child is None:
             raise SessionError("child_not_found")
         passage = db.get_passage(dbs, passage_id)
         if passage is None:
@@ -329,7 +339,8 @@ class _Conn:
         if not isinstance(session_id, str) or not session_id or len(session_id) > 64:
             session_id = str(uuid.uuid4())
 
-        text, language = await asyncio.to_thread(_load_ids, child_id, passage_id)
+        token = data.get("token") if isinstance(data.get("token"), str) else None
+        text, language = await asyncio.to_thread(_load_ids, child_id, passage_id, token)
         st = asr.status()
         if st == "error":
             raise SessionError("asr_error")

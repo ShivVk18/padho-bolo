@@ -42,7 +42,7 @@ async def assess(
     if passage is None:
         raise ApiError("passage_not_found")
     # Idempotent retry (e.g. WS dropped after the attempt was saved): no second transcription.
-    existing = attempt_service.find_by_client_id(session, client_attempt_id)
+    existing = attempt_service.find_by_client_id(session, client_attempt_id, child.id)
     if existing is not None:
         return JSONResponse(attempt_service.attempt_result(session, existing))
     _ensure_asr_ready()

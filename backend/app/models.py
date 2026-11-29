@@ -19,8 +19,26 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+class User(SQLModel, table=True):
+    """v4: a parent account. Passwords are scrypt-hashed (stdlib); no external auth service."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    login: str = Field(index=True, unique=True)  # lowercased email or 10-digit phone
+    password_hash: str
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime)
+
+
+class AuthSession(SQLModel, table=True):
+    """v4: login session. Only a SHA-256 of the bearer token is stored."""
+    token_hash: str = Field(primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime)
+    expires_at: datetime = Field(sa_type=DateTime)
+
+
 class Child(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: Optional[int] = Field(default=None, foreign_key="user.id", index=True)  # v4 owner (None = legacy)
     name: str
     grade: int
     avatar: str

@@ -25,4 +25,7 @@ def child_dashboard(
 
 @router.get("/dashboard/overview", response_model=Overview)
 def overview(session: Session = Depends(db.get_session)) -> dict:
-    return dashboard.build_overview(session)
+    from app import auth
+
+    # v4: a parent sees only their own children (auth off → every child, as in v3)
+    return dashboard.build_overview(session, user_id=auth.current_user_id.get())

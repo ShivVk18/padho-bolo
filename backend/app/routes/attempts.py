@@ -20,6 +20,10 @@ def get_attempt(attempt_id: int, session: Session = Depends(db.get_session)) -> 
     attempt = session.get(Attempt, attempt_id)
     if attempt is None:
         raise ApiError("attempt_not_found")
+    try:
+        require_child(session, attempt.child_id)  # v4: only the owning parent may see it
+    except ApiError as e:
+        raise ApiError("attempt_not_found") from e
     return attempt_service.attempt_detail(session, attempt)
 
 
@@ -37,7 +41,7 @@ def _parse_started(s: str) -> datetime | None:
 def import_attempt(body: AttemptImport, session: Session = Depends(db.get_session)) -> dict:
     """Offline sync: the server RE-SCORES the recognised words (deterministic) — client scores are ignored."""
     child = require_child(session, body.child_id)
-    existing = attempt_service.find_by_client_id(session, body.client_attempt_id)
+    existing = attempt_service.find_by_client_id(session, body.client_attempt_id, child.id)
     if existing is not None:
         return attempt_service.attempt_result(session, existing)
 

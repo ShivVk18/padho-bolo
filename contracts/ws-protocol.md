@@ -35,6 +35,7 @@ Text frames are JSON. Binary frames are audio.
 ### error codes
 | code | close code | when |
 | --- | --- | --- |
+| `auth_required` | 1008 | v4: missing / unknown / expired `token` in the `start` message. |
 | `BUSY` | 1013 | `MAX_LIVE_SESSIONS` (3) sessions are already open. Hindi: "अभी बहुत बच्चे पढ़ रहे हैं। थोड़ी देर में फिर कोशिश कीजिए।" |
 | `child_not_found` / `passage_not_found` | 1008 | Bad ids (checked on `start`). |
 | `bad_message` | 1008 | Invalid JSON, unknown type, audio before `ready`, odd-length frame, `start` timeout, or sample rate ≠ 16000. |

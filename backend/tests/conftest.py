@@ -93,6 +93,14 @@ def client(engine, fake_asr, monkeypatch):
     monkeypatch.setattr(settings, "LLM_ENABLED", False)
     monkeypatch.setattr(feedback, "_transport", None)
     feedback.reset_cache()
+    from app import auth as auth_logic
+
+    auth_logic.reset_failures()
     with TestClient(app, raise_server_exceptions=False) as c:  # runs lifespan → init_db + seed
+        # v4 accounts: every test client is a logged-in parent (tests that need no auth use `anon`).
+        r = c.post("/api/auth/register", json={"name": "माँ", "login": "parent@example.org", "password": "test-pass-123"})
+        assert r.status_code == 201, r.text
+        c.headers["Authorization"] = f"Bearer {r.json()['token']}"
+        c.token = r.json()["token"]  # type: ignore[attr-defined]  # for WebSocket start messages
         yield c
     feedback.reset_cache()

@@ -11,7 +11,7 @@ from typing import Optional
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 class Settings(BaseSettings):
@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     OLLAMA_MODEL: str = "qwen2.5:3b"
     LLM_ENABLED: bool = True
     LLM_TIMEOUT_SEC: float = 8.0
+
+    # --- Accounts (v4) --------------------------------------------------------------
+    # Parent accounts protect children's data. Tests / single-device kiosks may set AUTH_REQUIRED=false.
+    AUTH_REQUIRED: bool = True
+    SESSION_DAYS: int = 60
 
     # --- Storage ----------------------------------------------------------------
     DATABASE_URL: str = "sqlite:///./data/padho.db"

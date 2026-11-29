@@ -12,7 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import asr, db, live
 from app.config import settings
-from app.routes import assess, attempts, children, dashboard, health, level, passages, practice, progress, ws
+from fastapi import Depends
+
+from app import auth as auth_logic
+from app.routes import assess, attempts, auth, children, dashboard, health, level, passages, practice, progress, ws
 from app.routes.errors import install_error_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -43,8 +46,12 @@ app.add_middleware(
 )
 install_error_handlers(app)
 
-for _module in (health, children, passages, assess, attempts, progress, practice, level, dashboard, ws):
+# Public: health, auth, the reading WebSocket (it checks the token itself — browsers can't set headers).
+for _module in (health, auth, ws):
     app.include_router(_module.router, prefix="/api")
+# Everything about children needs a logged-in parent (v4); require_child enforces ownership.
+for _module in (children, passages, assess, attempts, progress, practice, level, dashboard):
+    app.include_router(_module.router, prefix="/api", dependencies=[Depends(auth_logic.require_user)])
 
 
 @app.get("/", include_in_schema=False)

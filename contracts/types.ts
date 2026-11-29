@@ -241,7 +241,7 @@ export interface Overview {
 export type LiveWordStatus = "correct" | "wrong" | "pending";
 
 export type WsClientMessage =
-  | { type: "start"; child_id: number; passage_id: number; sample_rate: 16000; session_id?: string; client_attempt_id?: string }
+  | { type: "start"; child_id: number; passage_id: number; sample_rate: 16000; session_id?: string; client_attempt_id?: string; token?: string }
   | { type: "stop" }
   | { type: "cancel" };
 
@@ -254,6 +254,7 @@ export type WsServerMessage =
 
 export type WsErrorCode =
   | "BUSY"
+  | "auth_required"
   | "child_not_found"
   | "passage_not_found"
   | "bad_message"
@@ -271,4 +272,21 @@ export interface RecognisedWord {
   start: number;
   end: number;
   prob: number | null;
+}
+
+// ---- parent accounts (v4) ----------------------------------------------------
+
+export interface User {
+  id: number;
+  name: string;
+  /** lowercased email or phone number */
+  login: string;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+  /** register only: children from before accounts existed that this (first) parent received */
+  claimed_children?: number;
 }

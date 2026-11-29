@@ -21,10 +21,16 @@ from app.routes.common import iso_z
 log = logging.getLogger("padho.attempts")
 
 
-def find_by_client_id(session: Session, client_attempt_id: Optional[str]) -> Optional[Attempt]:
+def find_by_client_id(session: Session, client_attempt_id: Optional[str],
+                      child_id: Optional[int] = None) -> Optional[Attempt]:
+    """The attempt with this idempotency key — scoped to ``child_id`` when given (v4: never another
+    parent's attempt)."""
     if not client_attempt_id:
         return None
-    return session.exec(select(Attempt).where(Attempt.client_attempt_id == client_attempt_id)).first()
+    stmt = select(Attempt).where(Attempt.client_attempt_id == client_attempt_id)
+    if child_id is not None:
+        stmt = stmt.where(Attempt.child_id == child_id)
+    return session.exec(stmt).first()
 
 
 def _clean_word_results(word_results: list[dict]) -> list[dict]:
@@ -87,7 +93,7 @@ def finalize_attempt(
 
     Idempotent on ``client_attempt_id``: an existing attempt is returned unchanged.
     """
-    existing = find_by_client_id(session, client_attempt_id)
+    existing = find_by_client_id(session, client_attempt_id, child.id)
     if existing is not None:
         return attempt_result(session, existing)
 

@@ -277,3 +277,25 @@ New tables (LEAD, in `app.models`): `ChildLevel(child_id, language, level, updat
 `PracticeStat(child_id, language, word, attempts, correct_count, correct_streak, last_heard, last_practiced, mastered_at)`.
 `Attempt` gains `client_attempt_id (unique), level, source, feedback_text_en, change_vs_last, level_change (JSON), difficult_words (JSON)`;
 `Passage` gains `level`. `init_db` adds the missing columns to an existing database.
+
+---
+
+# v4 additions: parent accounts
+
+All child-scoped endpoints (`/children*`, `/passages*`, `/assess`, `/attempts*`, `/practice`, `/dashboard*`) require
+`Authorization: Bearer <token>`; without it → 401 `auth_required`. A child belongs to the parent who created it; another
+parent's child, attempt or dashboard answers 404 (`child_not_found` / `attempt_not_found`) — never revealed.
+`/api/health` and `/api/auth/*` are public. `AUTH_REQUIRED=false` restores the open v3 behaviour (tests / kiosks).
+
+```
+POST /api/auth/register {name (1–60), login (email or 10–13 digit phone), password (≥ 8)}
+     201 → {token, user: User, claimed_children: int}   409 login_taken · 422 login_invalid
+     The FIRST parent to register also receives every child created before accounts existed (claimed_children).
+POST /api/auth/login    {login, password} → {token, user}       401 login_failed · 429 login_throttled (10 fails / 10 min)
+POST /api/auth/logout   → {ok: true}   (ends this token's session)
+GET  /api/auth/me       → User          401 auth_required
+User { id, name, login, created_at }
+```
+Passwords: stdlib scrypt (n=2^14, r=8, p=1, per-user salt). Tokens: 32 random bytes; only their SHA-256 is stored;
+sessions last `SESSION_DAYS` (60). WebSocket `/api/ws/read`: the token goes in the `start` message
+(`{"type":"start", …, "token": "<token>"}`) because browsers can't set WebSocket headers; error `auth_required` (close 1008).

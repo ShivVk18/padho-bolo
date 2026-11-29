@@ -33,7 +33,10 @@ def passage_out(p) -> dict:
 
 
 def require_child(session, child_id: int):
+    """The child, if it exists AND belongs to the current parent (v4 accounts); else child_not_found."""
+    from app import auth
+
     child = db.get_child(session, child_id)
-    if child is None:
+    if child is None or not auth.owns(child):
         raise ApiError("child_not_found")
     return child

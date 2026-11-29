@@ -38,6 +38,8 @@ def wsc(client, monkeypatch):
     monkeypatch.setattr(settings, "SILENCE_STOP_SEC", 4.0)
     monkeypatch.setattr(settings, "MAX_AUDIO_SEC", 90.0)
     monkeypatch.setattr(settings, "MAX_LIVE_SESSIONS", 3)
+    global TOKEN
+    TOKEN = client.token  # v4: the parent's token goes in the start message
     child = make_child(client)
     passage = client.get(f"/api/passages/next?child_id={child['id']}").json()
     yield client, child, passage
@@ -57,8 +59,12 @@ def url(child, passage):
     return f"/api/ws/read?child_id={child['id']}&passage_id={passage['id']}"
 
 
+TOKEN = ""
+
+
 def start_msg(child, passage, **kw):
-    return {"type": "start", "child_id": child["id"], "passage_id": passage["id"], "sample_rate": 16000, **kw}
+    return {"type": "start", "child_id": child["id"], "passage_id": passage["id"], "sample_rate": 16000,
+            "token": TOKEN, **kw}
 
 
 def attempts(engine):
@@ -430,7 +436,7 @@ def test_unknown_ids(wsc):
 def test_ids_from_query_string(wsc):
     client, child, passage = wsc
     with client.websocket_connect(url(child, passage)) as ws:
-        ws.send_json({"type": "start", "sample_rate": 16000})
+        ws.send_json({"type": "start", "sample_rate": 16000, "token": TOKEN})
         assert ws.receive_json()["type"] == "ready"
         ws.send_json({"type": "cancel"})
 
@@ -474,3 +480,15 @@ def test_real_path_uses_transcribe_array(wsc, monkeypatch):
     kinds = {c[0] for c in calls}
     assert kinds == {"live", "final"} and all(c[1] == np.float32 for c in calls)
     assert any(m["type"] == "partial" and m["current_index"] == 1 for m in seen)
+
+
+def test_auth_required_and_ownership(wsc):
+    """v4: no/unknown token → auth_required; another parent's child → child_not_found."""
+    client, child, passage = wsc
+    with client.websocket_connect("/api/ws/read") as ws:
+        ws.send_json(start_msg(child, passage, token="nope"))
+        expect_error(ws, "auth_required", 1008)
+    other = client.post("/api/auth/register", json={"name": "पापा", "login": "9876543210", "password": "another-pass-1"}).json()
+    with client.websocket_connect("/api/ws/read") as ws:
+        ws.send_json(start_msg(child, passage, token=other["token"]))
+        expect_error(ws, "child_not_found", 1008)

@@ -313,11 +313,13 @@ def _overview_trend(session: Session, child: Child, language: str, core: dict[st
     return "steady"
 
 
-def build_overview(session: Session, now: Optional[datetime] = None) -> dict[str, Any]:
+def build_overview(session: Session, now: Optional[datetime] = None, user_id: Optional[int] = None) -> dict[str, Any]:
     """Overview — contracts/types.ts. Each child in their own reading language."""
     now = _naive_utc(now)
     out = []
     for child in db.list_children(session):
+        if user_id is not None and child.user_id != user_id:  # v4: only this parent's children
+            continue
         language = child.reading_language or "hi"
         core = _core(session, child, language, now)
         last: Optional[Attempt] = core["last"]

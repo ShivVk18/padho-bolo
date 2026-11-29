@@ -82,6 +82,7 @@ _V3_COLUMNS: list[tuple[str, str, str]] = [
     ("attempt", "change_vs_last", "INTEGER"),
     ("attempt", "difficult_words", "JSON NOT NULL DEFAULT '[]'"),
     ("attempt", "level_change", "JSON"),
+    ("child", "user_id", "INTEGER"),  # v4 accounts
 ]
 
 
