@@ -2,7 +2,117 @@
 // Add keys to BOTH objects (Hindi is the source of truth; English must have every key).
 // Warm tone, simple Hindi, never "fail". Placeholders use {name}.
 export const shellHi = {
+  nav_home: "घर",
+  nav_practice: "अभ्यास",
+  nav_progress: "प्रगति",
+  nav_settings: "सेटिंग",
+  nav_menu: "मुख्य मेनू",
+  nav_back: "पीछे जाएँ",
+  nav_replay: "फिर से सुनें",
+  nav_go_home: "घर जाएँ",
+  nav_retry: "फिर कोशिश करें",
+  nav_yes: "हाँ",
+  nav_no: "नहीं",
+
+  nav_conn_online: "जुड़ा है",
+  nav_conn_starting: "सर्वर शुरू हो रहा है",
+  nav_conn_offline: "ऑफ़लाइन मोड",
+  nav_conn_demo: "डेमो",
+
+  nav_title_welcome: "नमस्ते",
+  nav_title_setup: "बच्चा जोड़ें",
+  nav_title_children: "बच्चे",
+  nav_title_read: "कहानी पढ़ें",
+  nav_title_checking: "जाँच",
+  nav_title_result: "नतीजा",
+  nav_title_practice: "अभ्यास",
+  nav_title_dashboard: "प्रगति",
+  nav_title_dashboard_all: "सभी बच्चे",
+  nav_title_settings: "सेटिंग",
+  nav_title_notfound: "पन्ना नहीं मिला",
+
+  nav_stop_title: "पढ़ना रोकें?",
+  nav_stop_speak: "क्या पढ़ना रोकना है? रोकने के लिए हाँ, पढ़ते रहने के लिए नहीं दबाइए।",
+
+  nav_notfound_title: "यह पन्ना नहीं मिला",
+  nav_notfound_speak: "यह पन्ना नहीं मिला। कोई बात नहीं, घर जाएँ वाला बड़ा बटन दबाइए।",
+  nav_error_title: "अरे! कुछ गड़बड़ हो गई",
+  nav_error_speak: "कुछ गड़बड़ हो गई। कोई बात नहीं, घर जाएँ वाला बड़ा बटन दबाइए।",
+  nav_err_network: "सर्वर से बात नहीं हो पा रही। थोड़ी देर बाद फिर कोशिश करें।",
+  nav_err_missing: "यह जानकारी नहीं मिली।",
+
+  nav_setup_speak: "नया बच्चा जोड़ते हैं।",
+  nav_welcome_speak: "नमस्ते! पढ़ो बोलो में आपका स्वागत है।",
+
+  nav_children_q: "कौन पढ़ेगा?",
+  nav_children_speak: "किसकी बारी है? बच्चे की तस्वीर दबाइए। नया बच्चा जोड़ने के लिए जोड़ें वाला बटन दबाइए।",
+  nav_children_add: "नया बच्चा जोड़ें",
+  nav_children_selected: "अभी इसकी बारी",
+  nav_children_choose: "{name} को चुनें",
+  nav_children_remove: "{name} को हटाएँ",
+  nav_children_remove_q: "क्या {name} को हटाना है? उसकी सारी जानकारी मिट जाएगी।",
+  nav_children_remove_yes: "हाँ, हटाएँ",
+  nav_children_removed: "{name} को हटा दिया।",
+  nav_children_chosen: "ठीक है, अब {name} की बारी।",
+
+  nav_result_practice: "मुश्किल शब्दों का अभ्यास",
+  nav_result_speak_loading: "नतीजा आ रहा है।",
 } as const;
 
 export const shellEn: Record<keyof typeof shellHi, string> = {
-};
+  nav_home: "Home",
+  nav_practice: "Practice",
+  nav_progress: "Progress",
+  nav_settings: "Settings",
+  nav_menu: "Main menu",
+  nav_back: "Go back",
+  nav_replay: "Listen again",
+  nav_go_home: "Go home",
+  nav_retry: "Try again",
+  nav_yes: "Yes",
+  nav_no: "No",
+
+  nav_conn_online: "Connected",
+  nav_conn_starting: "Server is starting",
+  nav_conn_offline: "Offline mode",
+  nav_conn_demo: "Demo",
+
+  nav_title_welcome: "Welcome",
+  nav_title_setup: "Add a child",
+  nav_title_children: "Children",
+  nav_title_read: "Read a story",
+  nav_title_checking: "Checking",
+  nav_title_result: "Result",
+  nav_title_practice: "Practice",
+  nav_title_dashboard: "Progress",
+  nav_title_dashboard_all: "All children",
+  nav_title_settings: "Settings",
+  nav_title_notfound: "Page not found",
+
+  nav_stop_title: "Stop reading?",
+  nav_stop_speak: "Do you want to stop reading? Press yes to stop, or no to keep reading.",
+
+  nav_notfound_title: "We could not find this page",
+  nav_notfound_speak: "We could not find this page. No problem, press the big go home button.",
+  nav_error_title: "Oh! Something went wrong",
+  nav_error_speak: "Something went wrong. No problem, press the big go home button.",
+  nav_err_network: "Could not reach the server. Please try again in a little while.",
+  nav_err_missing: "We could not find this.",
+
+  nav_setup_speak: "Let's add a child.",
+  nav_welcome_speak: "Hello! Welcome to Padho Bolo.",
+
+  nav_children_q: "Who is reading?",
+  nav_children_speak: "Whose turn is it? Tap the child's picture. To add a new child, press the add button.",
+  nav_children_add: "Add a new child",
+  nav_children_selected: "Their turn now",
+  nav_children_choose: "Choose {name}",
+  nav_children_remove: "Remove {name}",
+  nav_children_remove_q: "Remove {name}? All of their reading data will be deleted.",
+  nav_children_remove_yes: "Yes, remove",
+  nav_children_removed: "{name} was removed.",
+  nav_children_chosen: "Okay, now it is {name}'s turn.",
+
+  nav_result_practice: "Practise the hard words",
+  nav_result_speak_loading: "The result is coming.",
+} as const;
