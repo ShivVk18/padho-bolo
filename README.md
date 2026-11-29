@@ -28,14 +28,15 @@ A low-literacy mother in India with an Android phone (Chrome). Her child is in C
 ## The one core flow
 
 1. The parent taps one big button. The app says: *"आज की कहानी तैयार है। बच्चे को फ़ोन दीजिए और बटन दबाइए।"*
-2. The child sees an original, grade-level Hindi passage and reads it aloud.
-3. The backend transcribes the audio with Whisper (locally), aligns it word by word with the passage, and computes correct words per minute (CWPM), accuracy, tricky words and long pauses.
-4. The app shows the result and **speaks** warm feedback to the parent.
-5. Progress is tracked over time; "इस हफ़्ते कैसा रहा?" reads out a weekly summary.
+2. The child sees an original Hindi passage at their class **and level** and reads it aloud. While they read, words light up **live** (the app follows along over a WebSocket).
+3. When they stop, the backend transcribes the whole reading with the main Whisper model, aligns it word by word with the passage, and computes correct words per minute (CWPM), accuracy, tricky words and long pauses — with deterministic code.
+4. The app shows the result and **speaks** warm feedback to the parent. Three strong readings in a row → a level-up celebration.
+5. Tricky words go to **अभ्यास** (practice): the child hears a word, says it, gets a tick. Three correct in a row = mastered.
+6. **प्रगति** (the dashboard) shows a reading-health ring, speed vs. the class goal, accuracy, error mix, a 5-week calendar and next steps — and speaks the summary.
 
 ## Screenshots
 
-| Home | Reading | Result | Progress |
+| Home | Reading (live) | Result | Dashboard |
 | --- | --- | --- | --- |
 | _screenshot coming soon_ | _screenshot coming soon_ | _screenshot coming soon_ | _screenshot coming soon_ |
 
@@ -43,24 +44,81 @@ A low-literacy mother in India with an Android phone (Chrome). Her child is in C
 
 ## Architecture
 
+Two layers of speech recognition run on your own machine. The **live layer** only drives the highlighting;
+the **final layer** produces the score. An LLM never touches a number.
+
 ```
-            Android phone (Chrome)                          Your machine / server
- ┌──────────────────────────────────────────┐     ┌──────────────────────────────────────────┐
- │  React PWA (Vite, TypeScript, Tailwind)  │     │  FastAPI  (backend/app)                  │
- │                                          │     │                                          │
- │  MediaRecorder ── webm/opus ─────────────┼────▶│  POST /api/assess                        │
- │                                          │     │    ffmpeg → 16 kHz mono WAV              │
- │  speechSynthesis (hi-IN) ◀── feedback ───┼─────│    faster-whisper (local, open-source)   │
- │                                          │     │    scoring.py  (deterministic alignment) │
- │  Fallback when backend is unreachable:   │     │    audio file deleted immediately        │
- │   Web Speech API (hi-IN)                 │     │    feedback: templates ─┐                │
- │   + scoring.ts (same algorithm)          │     │                         ▼ (optional)     │
- │  IndexedDB (Dexie) for offline history   │     │            Ollama qwen2.5:3b (local LLM) │
- └──────────────────────────────────────────┘     │  SQLite via SQLModel (text + scores only)│
-          nginx serves the SPA and proxies /api ─▶└──────────────────────────────────────────┘
+            Android phone (Chrome PWA)                               Your machine / server (FastAPI)
+ ┌───────────────────────────────────────────┐        ┌────────────────────────────────────────────────────┐
+ │ Read screen                               │        │ WS /api/ws/read            (app/routes/ws.py)      │
+ │  AudioWorklet → PCM16 16 kHz, 250 ms ─────┼─ wss ─▶│  audio kept in MEMORY only (never written to disk) │
+ │                                           │        │                                                    │
+ │  live highlighting ◀── partial ───────────┼────────│  LIVE LAYER  every 1.5 s, last 6 s of audio        │
+ │   (correct / wrong / pending + cursor)    │        │   Hindi: LIVE_WHISPER_MODEL_HI (small, shared)     │
+ │                                           │        │   English: LIVE_WHISPER_MODEL (base) · beam 1      │
+ │                                           │        │   → incremental alignment → partial                │
+ │                                           │        │   highlighting only — NEVER the score              │
+ │  "रुकें" / 4 s silence / 90 s ───stop─────┼───────▶│                                                    │
+ │                                           │        │  FINAL LAYER  whole buffer                         │
+ │  result ◀──────────── final ──────────────┼────────│   WHISPER_MODEL (small, beam 5) → scoring.py       │
+ │                                           │        │   → attempt_service.finalize_attempt               │
+ │ Fallbacks:                                │        │      (save, level up/down, feedback templates /    │
+ │  1. WS fails → same PCM as WAV → POST     │───────▶│       optional local Ollama, validated)            │
+ │     /api/assess (same client_attempt_id)  │        │                                                    │
+ │  2. server down → Web Speech (hi-IN) +    │        │  POST /api/attempts/import (offline sync,          │
+ │     scoring.ts, IndexedDB, synced later ──┼───────▶│   server re-scores deterministically, idempotent)  │
+ │  3. ?demo=1 → bundled data, no network    │        │                                                    │
+ │                                           │        │  practice · levels · dashboard · overview          │
+ │ TanStack Query cache, speechSynthesis TTS │◀───────│  SQLite / PostgreSQL via SQLModel (text + scores)  │
+ └───────────────────────────────────────────┘        └────────────────────────────────────────────────────┘
+       nginx serves the SPA and proxies /api (HTTP) and /api/ws/ (WebSocket upgrade)
 ```
 
-Shared contracts live in [`contracts/`](contracts/): the API ([`api.md`](contracts/api.md)), the scoring algorithm ([`scoring-spec.md`](contracts/scoring-spec.md)) with fixtures that both the Python and TypeScript implementations must pass, and the design tokens.
+Shared contracts live in [`contracts/`](contracts/): the API ([`api.md`](contracts/api.md)), the WebSocket protocol
+([`ws-protocol.md`](contracts/ws-protocol.md)), the route map ([`routes.md`](contracts/routes.md)), TypeScript types
+([`types.ts`](contracts/types.ts)), the scoring algorithm ([`scoring-spec.md`](contracts/scoring-spec.md)) with fixtures that
+both the Python and TypeScript implementations must pass, and the design tokens.
+
+### Route map
+
+| path | screen |
+| --- | --- |
+| `/` | redirect: no consent → `/welcome`; no child → `/setup`; else `/home` |
+| `/welcome` | first-run consent (spoken) |
+| `/setup` · `/children` | add a child (name, class, avatar, reading language) · switch / add / remove children |
+| `/home` | big "आज की कहानी पढ़ें" button, level path, today's suggestion |
+| `/read/:passageId` | reading with live highlighting (back is guarded while recording: "पढ़ना रोकें?") |
+| `/checking/:sessionId` | processing (always entered with `replace`) |
+| `/result/:attemptId` | result — refresh-safe (`123`, `local-7` offline, `demo-1`); level-up celebration once per attempt |
+| `/practice` | practise tricky words, one card at a time |
+| `/dashboard` · `/dashboard/all` | selected child's dashboard · all-children overview (tutors / volunteers) |
+| `/settings` | reading + app language, speech rate, server status, delete all data (spoken double confirm) |
+| `/about` | landing page · `*` → friendly 404 with a big "घर जाएँ" |
+
+Bottom nav: घर · अभ्यास · प्रगति · सेटिंग. The top bar has a 64 px back button that never leaves the app.
+
+## Dashboard and the reading-health score
+
+`GET /api/children/{id}/dashboard` returns everything the parent dashboard draws (KPIs, a 30-day CWPM trend with the
+class goal band, accuracy, last-7-day error mix, a 35-day activity calendar, tricky words with mastery, recent attempts
+and two spoken next steps). `GET /api/dashboard/overview` lists every child with level, last CWPM, trend and health.
+Both live in [`backend/app/dashboard.py`](backend/app/dashboard.py) and are fully deterministic.
+
+**Reading health (0–100):**
+
+```
+score = 40 × min(1, latest CWPM ÷ class goal (low end))     speed, capped at the goal
+      + 25 × accuracy over the last 7 days                  (0..1)
+      + 20 × trend                                          1 improving · 0.5 steady / not enough data · 0 declining
+      + 15 × (days read in the last 7 ÷ 7)                  consistency
+```
+
+*Trend* compares the average CWPM of the last 7 days with the 7 days before (a change of ≥ 2 CWPM counts).
+If nothing was read in the last 7 days, the latest attempt's accuracy is used for the accuracy term.
+**≥ 70 → strong** (green ring, happy owl) · **40–69 → growing** (amber) · **< 40 → "थोड़ी और मदद चाहिए"** (pink,
+never "fail"). A child with no readings yet gets a friendly "पहली कहानी पढ़ें" instead of a score.
+
+Class goals (CWPM, Hindi NIPUN-aligned): Class 1 25–45 · Class 2 45–60 · Class 3 60–75. English: 20–40 · 30–60 · 40–80.
 
 ## Quick start
 
@@ -71,7 +129,11 @@ docker compose up --build
 # open http://localhost:8080
 ```
 
-The first start downloads the Whisper `small` model (~500 MB) into the `whisper-models` volume; `/api/health` reports `"whisper": "loading"` until it is ready. No `.env` file is needed.
+On the first start a one-shot `models-init` service downloads the Whisper models — `small` for the final score and
+Hindi live highlighting (~500 MB, one shared instance) and `base` for English live highlighting (~150 MB) — into the
+`whisper-models` volume, then the backend starts.
+Later starts reuse the cache. No `.env` file is needed. While a model is still loading, `/api/health` reports
+`"whisper": "loading"` and the app falls back to the browser recogniser instead of making anyone wait.
 
 Optional local LLM for more natural feedback wording:
 
@@ -92,7 +154,7 @@ python3.11 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/uvicorn app.main:app --reload
 
-# Frontend → http://localhost:5173   (in a second terminal; /api is proxied to :8000)
+# Frontend → http://localhost:5173   (in a second terminal; /api and the /api/ws/ WebSocket are proxied to :8000)
 cd frontend
 npm install
 npm run dev
@@ -119,6 +181,13 @@ Every variable is optional and has a safe default.
 | `DATABASE_URL` | `sqlite:///./data/padho.db` (`sqlite:////data/padho.db` in Docker) | Any SQLAlchemy URL — PostgreSQL works without code changes |
 | `CORS_ORIGINS` | `*` | Comma-separated allowed origins |
 | `MAX_AUDIO_SEC` | `90` | Longest accepted recording |
+| `LIVE_WHISPER_MODEL` | `base` | Fast model for **English** live highlighting only (never scores) |
+| `LIVE_WHISPER_MODEL_HI` | `small` | Live model for **Hindi** (`base` writes Hindi speech in Latin/Urdu script). When it equals `WHISPER_MODEL` the main model instance is reused — no extra RAM |
+| `LIVE_ENABLED` | `true` | `false` → no live model; reading still works, the final result is unchanged |
+| `LIVE_INTERVAL_SEC` / `LIVE_WINDOW_SEC` | `1.5` / `6` | How often the live layer runs and how much recent audio it looks at |
+| `MAX_LIVE_SESSIONS` | `3` | Concurrent live readings; more get a kind "BUSY" message |
+| `SILENCE_STOP_SEC` | `4` | Auto-stop after this much silence once the child has started |
+| `ASR_MOCK` | `0` | **CI / E2E only.** `1` loads no model and returns scripted transcripts (see below) |
 
 Frontend build-time variables: `VITE_API_URL` (absolute API base including `/api`, e.g. `https://you-padho-bolo.hf.space/api`; default same-origin `/api`) and `VITE_BASE` (sub-path for GitHub Pages).
 
@@ -149,12 +218,33 @@ With Docker, copy the converted folder into the `whisper-models` volume (or bind
 
 ### Testing on a phone (HTTPS)
 
-Browsers only allow the microphone in a secure context (HTTPS or `localhost`). To test on a real Android phone, tunnel the Docker stack:
+Browsers only allow the microphone in a secure context (HTTPS or `localhost`), and an HTTPS page can only open a
+**`wss://`** WebSocket. A plain `http://192.168.x.x` LAN address therefore gets no mic and no live highlighting.
+Tunnel the Docker stack instead:
 
 ```bash
+docker compose up --build
 cloudflared tunnel --url http://localhost:8080
 # open the printed https://….trycloudflare.com URL on the phone
 ```
+
+The app builds the WebSocket URL from the page (`https:` → `wss://<same host>/api/ws/read`), nginx upgrades it, and
+cloudflared forwards WebSockets out of the box. For the Vite dev server use `cloudflared tunnel --url http://localhost:5173`
+(the dev proxy has `ws: true`).
+
+## Real-time notes
+
+- **Models:** the final score always uses `WHISPER_MODEL` (`small`, beam 5). For live highlighting, Hindi uses
+  `LIVE_WHISPER_MODEL_HI` (`small`, reusing the main instance — `base` writes Hindi in Latin/Urdu script, so the
+  highlighting could not move) and English uses `LIVE_WHISPER_MODEL` (`base`). The live layer only needs to know roughly
+  where the child is; the final pass is what counts.
+- **CPU latency (measured on an Apple-silicon Mac, int8):** a Hindi live tick (`small`, beam 1, 6 s window) takes about
+  1.5 s; an English tick (`base`) about 0.4–0.5 s. The final pass (`small`, beam 5) took about 2.1 s for 17 s of audio.
+  If a tick is still running when the next one is due, the next one is **skipped**, never queued — highlighting lags a
+  little but work never piles up. Slower CPUs scale these numbers; measure on yours.
+- **Privacy:** live audio stays in memory (a PCM buffer) and is cleared after the final pass, on cancel, on error and on
+  disconnect. A disconnect before the result means nothing is saved.
+- **Limits:** `MAX_LIVE_SESSIONS` (3) concurrent readings; a 30 s idle timeout; auto-stop after 4 s of silence or at 90 s.
 
 ## Images
 
@@ -193,19 +283,37 @@ Python and TypeScript implementations are both tested against the same fixtures 
 ## Testing
 
 ```bash
-cd backend && .venv/bin/pytest          # backend unit + API tests
-cd frontend && npm run lint && npm test # oxlint + Vitest
-cd frontend && npm run build            # type-check + production build
+cd backend && .venv/bin/python -m pytest -q   # backend unit + API + WebSocket tests (Whisper / Ollama mocked)
+cd frontend && npm run lint && npm test       # oxlint + Vitest
+cd frontend && npm run build                  # type-check + production build
+cd frontend && npm run e2e                    # Playwright, mobile 360×800 Chromium, real backend with ASR_MOCK=1
 ```
 
-CI runs all of this on every push and pull request (`.github/workflows/ci.yml`).
+`npm run e2e` starts the backend itself (`ASR_MOCK=1 ASR_PRELOAD=false LLM_ENABLED=false`, a fresh SQLite file at
+`/tmp/padho-a4.db`, port 8104) and Vite on 5104, with Chromium's fake microphone. It covers: first run → consent → setup →
+home → live reading → result → back (button + browser) → dashboard → practice → settings; refresh on `/result/:id` and
+`/dashboard`; server down (offline pill, cached child, bundled story); the 404 page; `?demo=1` with no backend; and the
+level-up celebration. Set `E2E_PYTHON=python` if the backend deps are not in `backend/.venv`. If Chromium is missing:
+`npx playwright install chromium`.
+
+**ASR mock (`ASR_MOCK=1`).** No model is loaded and health is "ready" at once. The final pass returns every passage word,
+0.4 s apart, with every 6th word (index % 6 == 4) replaced by a wrong word — so results are yellow/green with a few red
+words. The live layer returns the first 2.5 words per second of audio. Practice is always correct. Never use it in
+production: transcripts are scripted, not heard.
+
+CI (`.github/workflows/ci.yml`) runs backend pytest, frontend lint + Vitest + build, and then the Playwright E2E job
+with `ASR_MOCK=1`.
 
 ## Known limitations
 
 - Children's speech and background noise reduce ASR accuracy; results are a guide for parents, not a formal assessment.
 - Whisper is trained to produce fluent text and may "correct" a child's misreading into the right word, which over-counts correct words. A verbatim Hindi ASR model would fix this.
-- On CPU, transcription takes a few seconds per reading.
-- The Web Speech fallback needs an internet connection on Chrome for Android.
+- On CPU, the final transcription takes a few seconds (longer on slow machines). Hindi live highlighting (`small`, ~1.5 s per tick) can lag a word or two behind on slower CPUs and may miss words the final pass gets right. The score is always from the final pass.
+- If the WebSocket fails, the same recorded audio is uploaded to `POST /api/assess` (no live highlighting). When the server is busy (`MAX_LIVE_SESSIONS`) or Whisper is still loading, the app speaks the server's message instead.
+- Mic and live highlighting need HTTPS / `wss://` on a phone (use a tunnel, see above).
+- The dashboard needs the server; offline, the app keeps reading and practice working and shows a friendly note.
+- The Web Speech fallback needs an internet connection on Chrome for Android and gives no word timings, so its CWPM is approximate until synced.
+- The reading-health score is a simple, transparent heuristic for parents, not a validated assessment.
 - Benchmarks quoted above are national context, not validated outcomes of Padho Bolo.
 
 ## Roadmap
