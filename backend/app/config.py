@@ -36,7 +36,11 @@ class Settings(BaseSettings):
 
     # --- Real-time reading (WS /api/ws/read; contracts/ws-protocol.md) --------------
     LIVE_ENABLED: bool = True
-    LIVE_WHISPER_MODEL: str = "base"  # fast model for live highlighting only (never scores)
+    LIVE_WHISPER_MODEL: str = "base"  # fast model for live highlighting only (never scores) — English
+    # Hindi live model: "base" writes Hindi speech in Latin/Urdu script, so live highlighting
+    # can't follow a Devanagari passage. "small" (= the default WHISPER_MODEL) reuses the main
+    # model instance (no extra RAM) at ~1.5 s per 6 s window on a laptop CPU. "" = use LIVE_WHISPER_MODEL.
+    LIVE_WHISPER_MODEL_HI: str = "small"
     LIVE_INTERVAL_SEC: float = 1.5
     LIVE_WINDOW_SEC: float = 6.0
     MAX_LIVE_SESSIONS: int = 3

@@ -117,3 +117,17 @@ def test_migration_adds_v3_columns(tmp_path):
     with Session(eng) as s:
         a = s.get(Attempt, 1)
         assert a.level == 1 and a.source == "upload" and a.difficult_words == []
+
+
+def test_live_model_per_language(monkeypatch):
+    monkeypatch.setattr(settings, "WHISPER_MODEL", "small")
+    monkeypatch.setattr(settings, "LIVE_WHISPER_MODEL", "base")
+    monkeypatch.setattr(settings, "LIVE_WHISPER_MODEL_HI", "small")
+    assert asr.live_model_name("hi") == "small" and asr.live_model_name("en") == "base"
+    main = object()
+    asr._reset_for_tests(model=main, status_value="ready")
+    assert asr.get_live_model_if_ready("hi") is main  # Hindi reuses the main instance
+    assert asr.get_live_model_if_ready("en") is None  # base not loaded yet
+    monkeypatch.setattr(settings, "LIVE_WHISPER_MODEL_HI", "")
+    assert asr.live_model_name("hi") == "base"
+    asr._reset_for_tests()

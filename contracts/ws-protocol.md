@@ -3,7 +3,7 @@
 TypeScript mirror: `WsClientMessage`, `WsServerMessage` and `WsErrorCode` in `contracts/types.ts`.
 
 ## Design: hybrid
-- **Live layer** (while reading): every `LIVE_INTERVAL_SEC` (1.5 s), the last `LIVE_WINDOW_SEC` (6 s) of audio is transcribed with the fast `LIVE_WHISPER_MODEL` (default `base`, int8, beam_size=1, vad_filter=True, word_timestamps=True, language fixed to the passage language, **never** an initial_prompt or hotwords). The result is only for highlighting and "where am I". **It is never the score.**
+- **Live layer** (while reading): every `LIVE_INTERVAL_SEC` (1.5 s), the last `LIVE_WINDOW_SEC` (6 s) of audio is transcribed with the live model for the passage language (`LIVE_WHISPER_MODEL_HI`, default `small` = reuses the main model, for Hindi; `LIVE_WHISPER_MODEL`, default `base`, for English — `base` writes Hindi in Latin/Urdu script, so it can't drive Devanagari highlighting; int8, beam_size=1, vad_filter=True, word_timestamps=True, language fixed to the passage language, **never** an initial_prompt or hotwords). The result is only for highlighting and "where am I". **It is never the score.**
 - **Final layer** (after stop): the whole buffer is transcribed with the main `WHISPER_MODEL` (beam_size=5, same settings as `POST /api/assess`), then `app.attempt_service.finalize_attempt(...)` runs (deterministic scoring, save, level, feedback).
 - Audio stays **in memory only** (a `bytearray` of PCM16). It is cleared after the final pass, on cancel, on error and on disconnect. It is never written to disk. Whisper accepts a float32 numpy array directly.
 

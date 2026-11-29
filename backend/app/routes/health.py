@@ -34,7 +34,7 @@ def health() -> Health:  # sync: the (cached, 1 s) Ollama probe runs in the thre
         llm="available" if feedback.llm_available() else "unavailable",
         db=db_state,
         whisper_model="mock" if settings.ASR_MOCK else settings.WHISPER_MODEL,
-        live_model="mock" if settings.ASR_MOCK else settings.LIVE_WHISPER_MODEL,
+        live_model="mock" if settings.ASR_MOCK else f"hi:{asr.live_model_name('hi')}, en:{asr.live_model_name('en')}",
         asr_mock=settings.ASR_MOCK,
         version=settings.VERSION,
         uptime_sec=int(time.monotonic() - _STARTED),
