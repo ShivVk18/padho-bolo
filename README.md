@@ -79,6 +79,23 @@ Shared contracts live in [`contracts/`](contracts/): the API ([`api.md`](contrac
 ([`types.ts`](contracts/types.ts)), the scoring algorithm ([`scoring-spec.md`](contracts/scoring-spec.md)) with fixtures that
 both the Python and TypeScript implementations must pass, and the design tokens.
 
+### Accounts, accuracy and in-browser AI (v4)
+
+- **Parent accounts.** `/register` → consent → add a child → onboarding (microphone check + tour) → home.
+  Passwords are scrypt-hashed, only token hashes are stored, and every child, reading and dashboard belongs to one
+  parent. The first parent to register on an existing database receives the children created before accounts.
+  `AUTH_REQUIRED=false` turns accounts off (kiosk / tests). With no server, the app still works on one device
+  without an account.
+- **Accuracy.** Speech recognisers confuse some Hindi sounds and spellings even for a perfect reader (घर→गर,
+  पेड़→पेर, हैं→है, अच्छी→अची…). The scorer now matches sound-alike words (scoring-spec §1b). On clean Hindi speech,
+  correct words for a perfect reading: Whisper `small` 63% → **84%**, `large-v3-turbo` **91%**
+  (about 2× slower on CPU: `WHISPER_MODEL=large-v3-turbo` if your server is fast enough).
+- **Open AI models in the browser** (Settings → "ब्राउज़र में चलने वाला AI", opt-in, cached after the first download):
+  Whisper small (~250 MB) gives instant on-device live highlighting and private offline checking (instead of
+  Chrome's Web Speech, which sends audio to Google); Gemma 3 1B (~1 GB) writes new stories with the child's practice
+  words, which the server validates before anyone reads them. The final score always comes from the server's Whisper
+  pass and the deterministic scorer.
+
 ### Route map
 
 **The landing page lives at `/`; the app starts at `/start`.**
