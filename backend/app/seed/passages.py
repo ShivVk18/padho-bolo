@@ -1,8 +1,14 @@
 """Original Hindi and English seed passages (written for Padho Bolo; not from any textbook).
 
-Word counts (via app.scoring.tokenise): Class 1 → 20–30, Class 2 → 40–50,
-Class 3 → 60–70. Hindi Class 3 passages include conjuncts (क्ष, त्र, श्र, द्ध, स्त); English Class 3
-passages include harder words (thought, through, because, station, monsoon).
+v3: every passage has a ``level`` (1..5) inside its class. Hindi has 3 passages per
+(class, level) = 45. Length grows with the level (see ``app.passages.LEVEL_WORDS``,
+counted with ``app.scoring.tokenise``) and higher levels use more conjuncts
+(संयुक्त अक्षर: क्ष त्र ज्ञ श्र द्ध स्त प्र …). Themes are everyday Indian life: family,
+market, school, farm, festivals, animals, weather and food.
+
+The 9 original v2 Hindi passages are kept verbatim (texts must not change: seeding
+upserts by text) and were assigned levels 3–5. The 9 English passages are kept and
+assigned levels too (English falls back to the nearest level in passage selection).
 """
 from __future__ import annotations
 
@@ -10,119 +16,211 @@ from sqlmodel import Session, select
 
 from app.models import Passage
 
-SEED_PASSAGES: list[dict] = [
-    # ---- Class 1 -------------------------------------------------------------
-    {
-        "grade": 1,
-        "text": (
-            "हमारी गाय का नाम लाली है। लाली का रंग भूरा है। "
-            "वह हरी घास खाती है। लाली हमें मीठा दूध देती है। "
-            "मुझे लाली बहुत अच्छी लगती है।"
-        ),
-    },
-    {
-        "grade": 1,
-        "text": (
-            "आज बारिश आई। आसमान में काले बादल हैं। मीना छाता लेकर बाहर गई। "
-            "रास्ते में पानी भरा था। मीना ने पानी में कागज़ की नाव चलाई। वह खुश हो गई।"
-        ),
-    },
-    {
-        "grade": 1,
-        "text": (
-            "राजू रोज़ स्कूल जाता है। उसके बस्ते में किताब और कलम है। "
-            "स्कूल में उसके बहुत दोस्त हैं। सब मिलकर खेलते हैं और गाना गाते हैं।"
-        ),
-    },
-    # ---- Class 2 -------------------------------------------------------------
-    {
-        "grade": 2,
-        "text": (
-            "रविवार को मैं माँ के साथ बाज़ार गई। बाज़ार में बहुत भीड़ थी। "
-            "एक दुकान पर लाल टमाटर और हरी मिर्च रखी थीं। माँ ने आलू, प्याज़ और केले खरीदे। "
-            "फलवाले चाचा ने मुझे एक मीठा अमरूद दिया। घर लौटकर हमने मिलकर खाना बनाया।"
-        ),
-    },
-    {
-        "grade": 2,
-        "text": (
-            "गर्मी की छुट्टी में हम नानी के घर गए। हम रेलगाड़ी से गए। "
-            "रेलगाड़ी छुक-छुक करती हुई चली। खिड़की से पेड़, खेत और नदी दिखे। "
-            "एक स्टेशन पर पापा ने गरम चाय और समोसे लिए। शाम को हम नानी के गाँव पहुँच गए। "
-            "नानी हमें देखकर बहुत खुश हुईं।"
-        ),
-    },
-    {
-        "grade": 2,
-        "text": (
-            "दिवाली आने वाली है। हमने पूरे घर की सफ़ाई की। दीदी ने आँगन में सुंदर रंगोली बनाई। "
-            "मैंने मिट्टी के दीयों में तेल डाला। शाम को सबने मिलकर दीये जलाए। "
-            "दादी ने सबको लड्डू और मिठाई बाँटी। चारों ओर रोशनी ही रोशनी थी।"
-        ),
-    },
-    # ---- Class 3 -------------------------------------------------------------
-    {
-        "grade": 3,
-        "text": (
-            "किसान श्याम का खेत गाँव के पास है। वह रोज़ सुबह जल्दी उठकर खेत में श्रम करता है। "
-            "इस साल अच्छी बारिश हुई, इसलिए फ़सल लहलहा रही है। "
-            "श्याम का बेटा मोहन तीसरी कक्षा में पढ़ता है। स्कूल से लौटकर वह पिता की मदद करता है। वह पौधों को पानी देता है और चिड़ियों को भगाता है। "
-            "मोहन कहता है कि मेहनत का फल मीठा होता है।"
-        ),
-    },
-    {
-        "grade": 3,
-        "text": (
-            "हमारे गाँव में हर साल दशहरे का मेला लगता है। इस बार मैं अपने मित्र अक्षय के साथ मेले में गया। "
-            "वहाँ झूले, खिलौने और मिठाइयों की दुकानें थीं। हमने बड़े झूले पर बैठकर पूरा मेला देखा। "
-            "शाम को रावण का पुतला जलाया गया। "
-            "दादाजी ने बताया कि यह त्योहार सच्चाई की जीत का प्रतीक है। "
-            "हमें सदा सच बोलना चाहिए और मन को शुद्ध रखना चाहिए।"
-        ),
-    },
-    {
-        "grade": 3,
-        "text": (
-            "सोमवार को हमारी कक्षा में नई अध्यापिका आईं। उनका नाम श्रद्धा है। "
-            "उन्होंने हमें पेड़ों के बारे में बताया। पेड़ हमें छाया, फल और स्वच्छ हवा देते हैं। "
-            "फिर हम सब मैदान में गए और हर बच्चे ने एक छोटा पौधा लगाया। "
-            "मेरे दोस्त ने अपनी पुस्तक में उस पौधे का चित्र बनाया। "
-            "अध्यापिका ने कहा कि हमें रोज़ अपने पौधे को पानी देना चाहिए।"
-        ),
-    },
-]
 
+def _p(grade: int, level: int, text: str) -> dict:
+    return {"grade": grade, "level": level, "text": text}
+
+
+SEED_PASSAGES: list[dict] = [
+    # ======================= Class 1 =======================================
+    # ---- level 1 (≈ 12–18 words, no conjuncts) ----
+    _p(1, 1, "यह मेरा घर है। घर में माँ और पापा हैं। मेरी बहन सोनू है। हम सब खुश हैं।"),
+    _p(1, 1, "एक बकरी है। बकरी का रंग सफ़ेद है। वह घास खाती है। फिर वह सो जाती है।"),
+    _p(1, 1, "आज धूप है। राजू बाहर खेलता है। उसकी गेंद लाल है। गेंद दूर गई। राजू हँसता है।"),
+    # ---- level 2 (≈ 16–22) ----
+    _p(1, 2, "माँ ने खीर बनाई। खीर में दूध और चावल है। दादी ने भी खीर खाई। सबको खीर बहुत अच्छी लगी।"),
+    _p(1, 2, "हमारे पास एक तोता है। उसका नाम मिट्ठू है। मिट्ठू हरा है। वह मीठी बातें करता है। "
+             "मिट्ठू को अमरूद पसंद है।"),
+    _p(1, 2, "पापा के साथ मैं खेत गया। खेत में गेहूँ उगा है। वहाँ एक बैल भी था। बैल घास खा रहा था।"),
+    # ---- level 3 (≈ 20–26) ----
+    _p(1, 3, "राजू रोज़ स्कूल जाता है। उसके बस्ते में किताब और कलम है। "
+             "स्कूल में उसके बहुत दोस्त हैं। सब मिलकर खेलते हैं और गाना गाते हैं।"),
+    _p(1, 3, "आज मेरा जन्मदिन है। माँ ने नए कपड़े दिए। दोस्त घर आए। हमने केक काटा और गाने गाए। "
+             "पापा ने मुझे एक सुंदर किताब दी।"),
+    _p(1, 3, "सुबह मुर्गा बोला कुकड़ू कूँ। सब जाग गए। दादा जी खेत की ओर चले। "
+             "दादी ने चूल्हे पर रोटी बनाई। मैंने गाय को चारा दिया।"),
+    # ---- level 4 (≈ 24–30) ----
+    _p(1, 4, "हमारी गाय का नाम लाली है। लाली का रंग भूरा है। "
+             "वह हरी घास खाती है। लाली हमें मीठा दूध देती है। "
+             "मुझे लाली बहुत अच्छी लगती है।"),
+    _p(1, 4, "बाज़ार में बहुत रंग हैं। एक दुकान पर लाल सेब हैं। दूसरी दुकान पर हरी सब्ज़ी है। "
+             "माँ ने आम खरीदे। मुझे पक्के आम बहुत पसंद हैं।"),
+    _p(1, 4, "होली का दिन आया। सब बच्चे रंग लेकर निकले। पिंकी ने गुलाबी रंग लगाया। "
+             "मोनू पर पीला रंग गिरा। सबने गुझिया खाई और खूब मस्ती की।"),
+    # ---- level 5 (≈ 28–36, first conjuncts) ----
+    _p(1, 5, "आज बारिश आई। आसमान में काले बादल हैं। मीना छाता लेकर बाहर गई। "
+             "रास्ते में पानी भरा था। मीना ने पानी में कागज़ की नाव चलाई। वह खुश हो गई।"),
+    _p(1, 5, "हमारे स्कूल में आज खेल का दिन है। सब बच्चे मैदान में दौड़ रहे हैं। प्रिया सबसे तेज़ दौड़ी। "
+             "उसे एक छोटा इनाम मिला। सब बच्चों ने ताली बजाई और प्रिया मुस्कुराई।"),
+    _p(1, 5, "रात को आसमान में चाँद निकला। चारों ओर तारे चमक रहे थे। मैं छत पर दादी के पास बैठा। "
+             "दादी ने मुझे एक प्यारी कहानी सुनाई। कहानी सुनते सुनते मुझे नींद आ गई।"),
+
+    # ======================= Class 2 =======================================
+    # ---- level 1 (≈ 30–38) ----
+    _p(2, 1, "मेरी दादी गाँव में रहती हैं। उनके घर के पास एक बड़ा पेड़ है। पेड़ पर बहुत सी चिड़ियाँ रहती हैं। "
+             "सुबह चिड़ियाँ गाना गाती हैं। दादी उन्हें दाना डालती हैं। मुझे दादी का गाँव अच्छा लगता है।"),
+    _p(2, 1, "आज स्कूल में छुट्टी है। मैं और भैया पतंग उड़ाने गए। हवा तेज़ चल रही थी। भैया की पतंग ऊँची उड़ी। "
+             "मेरी पतंग पेड़ में फँस गई। भैया ने उसे निकाला। फिर हम दोनों हँसते हुए घर लौटे।"),
+    _p(2, 1, "बारिश के दिन थे। हमारे आँगन में पानी भर गया। मेंढक टर्र टर्र करने लगे। "
+             "छोटी बहन ने कागज़ की नाव बनाई। हमने नाव पानी में छोड़ी। नाव धीरे धीरे तैरने लगी। "
+             "माँ ने गरम पकौड़े बनाए।"),
+    # ---- level 2 (≈ 35–42) ----
+    _p(2, 2, "हमारे मोहल्ले में एक सब्ज़ी वाला आता है। उसका नाम रामू काका है। "
+             "उसकी गाड़ी में आलू, गोभी, गाजर और मटर होते हैं। माँ रोज़ उससे ताज़ी सब्ज़ी लेती हैं। "
+             "रामू काका हँसकर बात करते हैं। बच्चे उन्हें पसंद करते हैं।"),
+    _p(2, 2, "मेरी कक्षा में एक नई लड़की आई। उसका नाम ज़ोया है। वह थोड़ी चुप चुप थी। मैंने उसे अपने पास बिठाया। "
+             "हमने साथ में चित्र बनाए। खाने के समय हमने अपना खाना बाँटा। अब ज़ोया मेरी पक्की सहेली है।"),
+    _p(2, 2, "हमारे गाँव में एक छोटी नदी बहती है। गर्मी में बच्चे नदी के किनारे खेलते हैं। "
+             "वहाँ बत्तखें पानी में तैरती हैं। किसान अपने खेतों में नदी का पानी ले जाते हैं। "
+             "शाम को सूरज नदी में लाल लाल दिखता है।"),
+    # ---- level 3 (≈ 40–46) ----
+    _p(2, 3, "दिवाली आने वाली है। हमने पूरे घर की सफ़ाई की। दीदी ने आँगन में सुंदर रंगोली बनाई। "
+             "मैंने मिट्टी के दीयों में तेल डाला। शाम को सबने मिलकर दीये जलाए। "
+             "दादी ने सबको लड्डू और मिठाई बाँटी। चारों ओर रोशनी ही रोशनी थी।"),
+    _p(2, 3, "पोंगल के दिन घर में रौनक थी। अम्मा ने नए चावल और गुड़ से पोंगल बनाया। "
+             "अप्पा ने दरवाज़े पर आम के पत्ते बाँधे। मैंने आँगन में रंगोली बनाई। "
+             "हमारी गाय को फूलों की माला पहनाई गई। सबने मिलकर केले के पत्ते पर खाना खाया।"),
+    _p(2, 3, "रीना की माँ अस्पताल में नर्स हैं। वह रोज़ सुबह सफ़ेद कपड़े पहनकर जाती हैं। "
+             "वहाँ वह बीमार लोगों की देखभाल करती हैं। रीना को अपनी माँ पर बहुत गर्व है। "
+             "एक दिन रीना ने कहा कि वह भी बड़ी होकर लोगों की मदद करेगी।"),
+    # ---- level 4 (≈ 44–50) ----
+    _p(2, 4, "रविवार को मैं माँ के साथ बाज़ार गई। बाज़ार में बहुत भीड़ थी। "
+             "एक दुकान पर लाल टमाटर और हरी मिर्च रखी थीं। माँ ने आलू, प्याज़ और केले खरीदे। "
+             "फलवाले चाचा ने मुझे एक मीठा अमरूद दिया। घर लौटकर हमने मिलकर खाना बनाया।"),
+    _p(2, 4, "सर्दी का मौसम आ गया है। सुबह बहुत कोहरा होता है। दादाजी आँगन में आग जलाकर बैठते हैं। "
+             "हम सब उनके पास बैठकर हाथ सेंकते हैं। माँ गरम गरम मूँगफली और गुड़ लाती हैं। "
+             "दादाजी हमें अपने बचपन की बातें बताते हैं। हमें ये बातें सुनना बहुत अच्छा लगता है।"),
+    _p(2, 4, "रविवार को हम चिड़ियाघर गए। वहाँ हमने ऊँचा जिराफ़ और भारी हाथी देखा। "
+             "बंदर एक डाल से दूसरी डाल पर कूद रहे थे। मोर ने अपने सुंदर पंख फैलाए। "
+             "एक तालाब में बड़े बड़े कछुए आराम कर रहे थे। लौटते समय पापा ने हमें ठंडी कुल्फ़ी खिलाई।"),
+    # ---- level 5 (≈ 48–56, more conjuncts) ----
+    _p(2, 5, "गर्मी की छुट्टी में हम नानी के घर गए। हम रेलगाड़ी से गए। "
+             "रेलगाड़ी छुक-छुक करती हुई चली। खिड़की से पेड़, खेत और नदी दिखे। "
+             "एक स्टेशन पर पापा ने गरम चाय और समोसे लिए। शाम को हम नानी के गाँव पहुँच गए। "
+             "नानी हमें देखकर बहुत खुश हुईं।"),
+    _p(2, 5, "हमारे विद्यालय में स्वतंत्रता दिवस मनाया गया। सुबह सब बच्चे साफ़ कपड़े पहनकर आए। "
+             "प्रधानाचार्य जी ने झंडा फहराया। हमने मिलकर राष्ट्रगान गाया। "
+             "फिर कुछ बच्चों ने देशभक्ति के प्यारे गीत सुनाए। मेरी सहेली ने एक सुंदर कविता पढ़ी। "
+             "अंत में सबको मीठे लड्डू बाँटे गए। घर लौटते समय भी हम वही गीत गा रहे थे।"),
+    _p(2, 5, "मेरे चाचा एक किसान हैं। इस बार उन्होंने अपने खेत में सरसों बोई। "
+             "कुछ हफ़्तों में खेत पीले फूलों से भर गया। चाचा रोज़ खेत में जाकर पौधों को देखते हैं। "
+             "वह कहते हैं कि अच्छी फ़सल के लिए धूप, पानी और मेहनत तीनों ज़रूरी हैं। "
+             "मुझे चाचा के साथ खेत में जाना अच्छा लगता है।"),
+
+    # ======================= Class 3 =======================================
+    # ---- level 1 (≈ 50–58) ----
+    _p(3, 1, "मेरा नाम अमन है और मैं तीसरी कक्षा में पढ़ता हूँ। मेरे घर में माँ, पापा, दादी और छोटी बहन रहते हैं। "
+             "पापा एक दुकान चलाते हैं। माँ घर का काम करती हैं और शाम को मुझे पढ़ाती हैं। "
+             "दादी हमें रोज़ रात को कहानी सुनाती हैं। छोटी बहन अभी बहुत छोटी है, पर वह सबको हँसाती है।"),
+    _p(3, 1, "गर्मी की एक लंबी दोपहर थी। बाहर बहुत तेज़ और गरम धूप थी। "
+             "हम सब बच्चे पीपल के पेड़ की छाया में बैठे थे। तभी कुल्फ़ी वाला घंटी बजाता हुआ आया। "
+             "हमने अपने पैसे मिलाकर कुल्फ़ी खरीदी। ठंडी कुल्फ़ी खाकर सबके चेहरे खिल गए। "
+             "फिर हमने पेड़ के नीचे गिल्ली डंडा खेला।"),
+    _p(3, 1, "हमारे गाँव में हर मंगलवार को हाट लगता है। लोग दूर दूर से सामान बेचने आते हैं। "
+             "वहाँ सब्ज़ी, फल, कपड़े, बर्तन और खिलौने मिलते हैं। मैं पिताजी के साथ हाट गया। "
+             "उन्होंने मेरे लिए एक नई चप्पल खरीदी। मैंने एक लाल और बड़ा गुब्बारा भी लिया। "
+             "लौटते समय हमने गरम गरम जलेबी भी खाई।"),
+    # ---- level 2 (≈ 55–62) ----
+    _p(3, 2, "मेरी मौसी शहर में रहती हैं। इस बार गर्मी की छुट्टियों में मैं उनके घर गई। "
+             "उनका घर एक ऊँची इमारत की आठवीं मंज़िल पर है। खिड़की से पूरा शहर दिखता है। "
+             "रात को सड़कों पर गाड़ियों की रोशनी तारों जैसी लगती है। मौसी मुझे बाग़ में घुमाने ले गईं। "
+             "वहाँ मैंने रंग बिरंगी मछलियों वाला एक तालाब देखा।"),
+    _p(3, 2, "राधा की गाय ने एक बछड़े को जन्म दिया। बछड़ा बहुत ही प्यारा था। "
+             "उसका रंग सफ़ेद था और माथे पर भूरा निशान था। राधा ने उसका नाम चंदू रखा। "
+             "चंदू पूरे आँगन में उछलता कूदता रहता था। स्कूल से लौटते ही राधा सबसे पहले चंदू के पास जाती थी। "
+             "वह उसे बड़े प्यार से सहलाती और ताज़ा घास खिलाती थी।"),
+    _p(3, 2, "हमारी कक्षा में आज विज्ञान का एक मज़ेदार प्रयोग हुआ। अध्यापक जी एक काँच का गिलास और कुछ बीज लाए। "
+             "हमने गिलास में गीली रुई रखी और उस पर बीज डाले। हर दिन हम उसमें थोड़ा पानी डालते थे। "
+             "चार दिन बाद बीज से छोटे छोटे अंकुर निकल आए। सब बच्चे खुशी से उछल पड़े। "
+             "पौधे बढ़ते देखना बहुत अच्छा लगा।"),
+    # ---- level 3 (≈ 60–66) ----
+    _p(3, 3, "सोमवार को हमारी कक्षा में नई अध्यापिका आईं। उनका नाम श्रद्धा है। "
+             "उन्होंने हमें पेड़ों के बारे में बताया। पेड़ हमें छाया, फल और स्वच्छ हवा देते हैं। "
+             "फिर हम सब मैदान में गए और हर बच्चे ने एक छोटा पौधा लगाया। "
+             "मेरे दोस्त ने अपनी पुस्तक में उस पौधे का चित्र बनाया। "
+             "अध्यापिका ने कहा कि हमें रोज़ अपने पौधे को पानी देना चाहिए।"),
+    _p(3, 3, "ईद के दिन सुबह से ही घर में चहल पहल थी। अब्बू और भाईजान नमाज़ पढ़ने गए। "
+             "अम्मी ने बहुत स्वादिष्ट सेवइयाँ बनाईं। मैंने नए कपड़े पहने और दादी को सलाम किया। "
+             "दादी ने मुझे ईदी में कुछ पैसे दिए। दोपहर को हमारे पड़ोसी शर्मा जी का परिवार भी आया। "
+             "सबने मिलकर सेवइयाँ खाईं और एक दूसरे को गले लगाकर बधाई दी।"),
+    _p(3, 3, "बरसात के बाद जंगल हरा भरा हो गया। पेड़ों पर नए पत्ते आ गए और ज़मीन पर घास उग आई। "
+             "एक दिन हिरन का एक छोटा बच्चा अपनी माँ से दूर निकल गया। वह घबराकर इधर उधर देखने लगा। "
+             "तभी एक बूढ़ा कछुआ वहाँ आया। उसने बच्चे को रास्ता बताया। "
+             "बच्चा दौड़कर अपनी माँ के पास पहुँचा और माँ ने उसे प्यार से चाटा।"),
+    # ---- level 4 (≈ 63–70, many conjuncts) ----
+    _p(3, 4, "किसान श्याम का खेत गाँव के पास है। वह रोज़ सुबह जल्दी उठकर खेत में श्रम करता है। "
+             "इस साल अच्छी बारिश हुई, इसलिए फ़सल लहलहा रही है। "
+             "श्याम का बेटा मोहन तीसरी कक्षा में पढ़ता है। स्कूल से लौटकर वह पिता की मदद करता है। "
+             "वह पौधों को पानी देता है और चिड़ियों को भगाता है। "
+             "मोहन कहता है कि मेहनत का फल मीठा होता है।"),
+    _p(3, 4, "हमारे शहर में एक बड़ा पुस्तकालय है। वहाँ हज़ारों पुस्तकें रखी हैं। "
+             "हर शनिवार मैं अपनी दीदी के साथ वहाँ जाती हूँ। पुस्तकालय में सब लोग शांत रहकर पढ़ते हैं। "
+             "मुझे जानवरों और अंतरिक्ष की किताबें सबसे अच्छी लगती हैं। "
+             "पिछली बार मैंने तारों और ग्रहों के बारे में पढ़ा। "
+             "अब मैं बड़ी होकर वैज्ञानिक बनना चाहती हूँ और अंतरिक्ष की यात्रा करना चाहती हूँ।"),
+    _p(3, 4, "रक्षाबंधन का त्योहार भाई बहन के प्रेम का प्रतीक है। "
+             "इस वर्ष मेरी बहन श्वेता ने सुबह जल्दी उठकर पूजा की थाली सजाई। "
+             "थाली में राखी, रोली, चावल और मिठाई थी। उसने मेरी कलाई पर सुंदर राखी बाँधी और तिलक लगाया। "
+             "मैंने उसे अपनी गुल्लक के पैसों से खरीदा एक उपहार दिया। उपहार देखकर श्वेता बहुत ही प्रसन्न हुई। "
+             "हमने वादा किया कि हम सदा एक दूसरे की रक्षा करेंगे।"),
+    # ---- level 5 (≈ 66–78, most conjuncts) ----
+    _p(3, 5, "हमारे गाँव में हर साल दशहरे का मेला लगता है। इस बार मैं अपने मित्र अक्षय के साथ मेले में गया। "
+             "वहाँ झूले, खिलौने और मिठाइयों की दुकानें थीं। हमने बड़े झूले पर बैठकर पूरा मेला देखा। "
+             "शाम को रावण का पुतला जलाया गया। "
+             "दादाजी ने बताया कि यह त्योहार सच्चाई की जीत का प्रतीक है। "
+             "हमें सदा सच बोलना चाहिए और मन को शुद्ध रखना चाहिए।"),
+    _p(3, 5, "पिछले सप्ताह हमारे विद्यालय में स्वच्छता अभियान शुरू हुआ। "
+             "प्रधानाचार्य जी ने समझाया कि स्वच्छ वातावरण से हम स्वस्थ रहते हैं। "
+             "हर कक्षा को एक क्षेत्र की सफ़ाई का काम मिला। हमारी कक्षा ने बगीचे को चुना। "
+             "हमने सूखे पत्ते इकट्ठे किए और प्लास्टिक की थैलियाँ अलग कीं। "
+             "अंत में अध्यापक जी ने हमारे परिश्रम की प्रशंसा की। "
+             "अब हम सब मिलकर अपने मोहल्ले को भी स्वच्छ रखने का प्रयत्न करते हैं।"),
+    _p(3, 5, "हमारे गाँव के पास एक प्राचीन किला है। एक दिन दादाजी हमें वहाँ घुमाने ले गए। "
+             "किले की दीवारें ऊँची और मज़बूत थीं। "
+             "दादाजी ने बताया कि सैकड़ों वर्ष पहले यहाँ एक राजा रहते थे। "
+             "वह अपनी प्रजा का ध्यान रखते थे और हर व्यक्ति की बात सुनते थे। "
+             "किले के अंदर एक सुंदर बावड़ी थी जिसमें सीढ़ियाँ नीचे पानी तक जाती थीं। "
+             "हमने ऊपर चढ़कर पूरे गाँव का दृश्य देखा। वह यात्रा मुझे सदा याद रहेगी।"),
+]
 
 
 # Original English passages: simple, natural English in Indian everyday contexts.
 SEED_PASSAGES_EN: list[dict] = [
-    {"grade": 1, "text": 'Riya has a red kite. She runs to the park with her dad. The wind is strong. Up, up goes the kite! Riya claps and sings.'},
-    {"grade": 1, "text": 'It is raining. Ravi has a big blue umbrella. He jumps in the water. Splash! His shoes are wet. Maa laughs and gives him a towel.'},
-    {"grade": 1, "text": 'Meena goes to school by bus. She has a green bag and a lunch box. In the box there are two rotis and a sweet mango.'},
-    {"grade": 2, "text": 'On Sunday, Ravi went to the market with his grandmother. The market was busy and full of colours. They bought tomatoes, onions and a bunch of bananas. Grandma asked for fresh coriander. On the way home, Ravi carried the heavy bag by himself. Grandma said he was very strong.'},
-    {"grade": 2, "text": 'Meena and her brother sat by the window of the train. Green fields and small villages went past very fast. A man sold hot tea and peanuts. At every stop, people got on and off. Meena waved at a cow near the track. She wanted the trip to last forever.'},
-    {"grade": 2, "text": 'Tonight is Diwali. Riya and her mother made a bright rangoli near the door. Her father lit small clay lamps in every window. The whole street was shining with lights. Friends came over to share sweets. Riya wore her new yellow dress and smiled all evening.'},
-    {"grade": 3, "text": 'Every year, Arjun\'s family waits for the monsoon because their farm needs water. This year the rain came late, and everyone was worried. Arjun\'s grandfather looked at the sky each morning and said, "Be patient." One night, Arjun woke up to the sound of thunder. Heavy rain was falling on the roof. He ran outside and laughed as the cool drops soaked through his shirt. Now the fields could drink.'},
-    {"grade": 3, "text": 'Kavya reached the railway station early with her uncle. She had never travelled so far before. The platform was crowded, and a voice announced that their train was late. Kavya felt nervous, but her uncle bought her a book of puzzles. She thought about her cousins waiting in the big city. When the train finally arrived, she found her seat by the window and waved goodbye to the noisy station.'},
-    {"grade": 3, "text": 'Our school started a project to plant trees near the playground. Each class was given a sapling to look after. Ours was a neem tree. We watered it every morning and built a fence around it so the goats could not eat its leaves. In the summer, some leaves turned brown, and we thought it would die. But by the end of the monsoon, it was taller than our teacher.'},
+    {"grade": 1, "level": 3, "text": 'Riya has a red kite. She runs to the park with her dad. The wind is strong. Up, up goes the kite! Riya claps and sings.'},
+    {"grade": 1, "level": 4, "text": 'It is raining. Ravi has a big blue umbrella. He jumps in the water. Splash! His shoes are wet. Maa laughs and gives him a towel.'},
+    {"grade": 1, "level": 4, "text": 'Meena goes to school by bus. She has a green bag and a lunch box. In the box there are two rotis and a sweet mango.'},
+    {"grade": 2, "level": 4, "text": 'On Sunday, Ravi went to the market with his grandmother. The market was busy and full of colours. They bought tomatoes, onions and a bunch of bananas. Grandma asked for fresh coriander. On the way home, Ravi carried the heavy bag by himself. Grandma said he was very strong.'},
+    {"grade": 2, "level": 5, "text": 'Meena and her brother sat by the window of the train. Green fields and small villages went past very fast. A man sold hot tea and peanuts. At every stop, people got on and off. Meena waved at a cow near the track. She wanted the trip to last forever.'},
+    {"grade": 2, "level": 3, "text": 'Tonight is Diwali. Riya and her mother made a bright rangoli near the door. Her father lit small clay lamps in every window. The whole street was shining with lights. Friends came over to share sweets. Riya wore her new yellow dress and smiled all evening.'},
+    {"grade": 3, "level": 4, "text": 'Every year, Arjun\'s family waits for the monsoon because their farm needs water. This year the rain came late, and everyone was worried. Arjun\'s grandfather looked at the sky each morning and said, "Be patient." One night, Arjun woke up to the sound of thunder. Heavy rain was falling on the roof. He ran outside and laughed as the cool drops soaked through his shirt. Now the fields could drink.'},
+    {"grade": 3, "level": 5, "text": 'Kavya reached the railway station early with her uncle. She had never travelled so far before. The platform was crowded, and a voice announced that their train was late. Kavya felt nervous, but her uncle bought her a book of puzzles. She thought about her cousins waiting in the big city. When the train finally arrived, she found her seat by the window and waved goodbye to the noisy station.'},
+    {"grade": 3, "level": 5, "text": 'Our school started a project to plant trees near the playground. Each class was given a sapling to look after. Ours was a neem tree. We watered it every morning and built a fence around it so the goats could not eat its leaves. In the summer, some leaves turned brown, and we thought it would die. But by the end of the monsoon, it was taller than our teacher.'},
 ]
 
 SEEDS_BY_LANGUAGE: dict[str, list[dict]] = {"hi": SEED_PASSAGES, "en": SEED_PASSAGES_EN}
 
-def seed_passages(session: Session) -> int:
-    """Seed every language that has no seed passages yet. Returns rows inserted.
 
-    Idempotent: an existing v1 database (Hindi seeds only) gets the English seeds added.
+def seed_passages(session: Session) -> int:
+    """Upsert every seed passage by (language, text). Returns rows inserted.
+
+    Idempotent: existing databases receive the new passages, and existing seed rows
+    with the same text get their grade/level updated (ids never change, so attempts
+    keep pointing at the same passage).
     """
     inserted = 0
     for language, passages in SEEDS_BY_LANGUAGE.items():
-        exists = session.exec(
-            select(Passage).where(Passage.language == language, Passage.source == "seed").limit(1)
-        ).first()
-        if exists is not None:
-            continue
-        for p in passages:
-            session.add(Passage(grade=p["grade"], text=p["text"], source="seed", language=language))
-            inserted += 1
+        existing = {
+            p.text: p
+            for p in session.exec(select(Passage).where(Passage.language == language)).all()
+        }
+        for seed in passages:
+            row = existing.get(seed["text"])
+            if row is None:
+                session.add(Passage(grade=seed["grade"], text=seed["text"], source="seed",
+                                    language=language, level=seed["level"]))
+                inserted += 1
+            elif row.source == "seed" and (row.level != seed["level"] or row.grade != seed["grade"]):
+                row.level, row.grade = seed["level"], seed["grade"]
+                session.add(row)
     session.commit()
     return inserted

@@ -49,15 +49,17 @@ def _local_noon_utc(d: date) -> datetime:
 
 
 def test_seed_word_counts() -> None:
-    ranges = {1: (20, 30), 2: (40, 50), 3: (60, 70)}
+    # v3 (A3): ranges are per (grade, level) — see app.passages.LEVEL_WORDS and tests/test_seed.py.
+    from app.passages import LEVEL_WORDS
+
     by_grade: dict[int, int] = {}
     for p in SEED_PASSAGES:
         n = len(tokenise(p["text"]))
-        lo, hi = ranges[p["grade"]]
-        assert lo <= n <= hi, (p["grade"], n, p["text"][:30])
+        lo, hi = LEVEL_WORDS[p["grade"]][p["level"]]
+        assert lo <= n <= hi, (p["grade"], p["level"], n, p["text"][:30])
         assert p["text"].rstrip().endswith("।")
         by_grade[p["grade"]] = by_grade.get(p["grade"], 0) + 1
-    assert by_grade == {1: 3, 2: 3, 3: 3}
+    assert by_grade == {1: 15, 2: 15, 3: 15}
 
 
 def test_seed_class3_conjuncts() -> None:
@@ -67,15 +69,15 @@ def test_seed_class3_conjuncts() -> None:
 
 
 def test_init_db_seeds_once(engine, session) -> None:
-    assert len(session.exec(select(Passage)).all()) == 18
+    assert len(session.exec(select(Passage)).all()) == 54  # v3: 45 Hindi + 9 English
     db.init_db(engine)
     assert seed_passages(session) == 0
-    assert len(session.exec(select(Passage)).all()) == 18
+    assert len(session.exec(select(Passage)).all()) == 54
     assert all(p.source == "seed" for p in db.list_passages(session, 2))
     assert all(p.language == "hi" for p in db.list_passages(session, 2))
     assert len(db.list_passages(session, 2, language="en")) == 3
     assert all(p.language == "en" for p in db.list_passages(session, 1, language="en"))
-    assert len(db.list_passages(session, 3, source="seed")) == 3
+    assert len(db.list_passages(session, 3, source="seed")) == 15
     assert db.list_passages(session, 3, source="generated") == []
 
 
@@ -348,8 +350,8 @@ def test_init_db_migrates_v1_database_in_place(tmp_path) -> None:
         assert att.cwpm == 24 and att.language == "hi"
         stat = s.get(WordStat, (1, "hi", "बाज़ार"))
         assert stat is not None and stat.wrong_count == 2 and stat.check_count == 1
-        # the v1 DB had a Hindi seed already, so only English seeds were added
-        assert len(db.list_passages(s, 1, source="seed", language="hi")) == 1
+        # v3: seeding upserts by text, so the v1 row is kept and all 15 Class 1 Hindi seeds are added
+        assert len(db.list_passages(s, 1, source="seed", language="hi")) == 16
         assert len(db.list_passages(s, 1, source="seed", language="en")) == 3
         # new data still works after migration
         en_p = db.list_passages(s, 2, language="en")[0]

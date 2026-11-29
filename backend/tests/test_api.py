@@ -123,22 +123,22 @@ def test_children_crud_and_cascade(client, engine, fake_asr, audio_files):
 # ---------------------------------------------------------------------------
 
 def test_passages_rotation_never_repeats_last(client, engine, fake_asr, audio_files):
+    """v3: rotation is over the child's level pool (grade 3, level 1) and never repeats the last 2."""
     child = make_child(client, grade=3)
     with Session(engine) as s:
-        seed_ids = sorted(p.id for p in db.list_passages(s, 3, source="seed"))
-    assert len(seed_ids) >= 2
+        seed_ids = sorted(p.id for p in db.list_passages(s, 3, source="seed") if p.level == 1)
+    assert len(seed_ids) >= 3
 
     seen = []
     for _ in range(len(seed_ids) + 1):
         p = client.get(f"/api/passages/next?child_id={child['id']}").json()
         assert set(p) == {"id", "grade", "language", "text", "source", "level"}
-        assert p["grade"] == 3 and p["source"] == "seed"
-        if seen:
-            assert p["id"] != seen[-1]
+        assert p["grade"] == 3 and p["source"] == "seed" and p["level"] == 1
+        assert p["id"] not in seen[-2:]
         # same answer until the child actually reads it
         assert client.get(f"/api/passages/next?child_id={child['id']}").json()["id"] == p["id"]
         seen.append(p["id"])
-        fake_asr["words"] = words_for(p["text"])
+        fake_asr["words"] = words_for(p["text"], step=2.0)  # all correct but slow → yellow, level stays 1
         assert assess(client, child["id"], p["id"], audio_files["wav"], "audio/wav").status_code == 200
     assert seen == seed_ids + [seed_ids[0]]  # round-robin by id, wrapping
 
@@ -148,16 +148,17 @@ def test_passages_generated_story(client, engine, fake_asr, audio_files, monkeyp
 
     child = make_child(client, grade=1)
     p = client.get(f"/api/passages/next?child_id={child['id']}").json()
+    assert p["level"] == 1
     toks = tokenise(p["text"])
-    # child misses 3 words → 3 difficult words recorded
+    # child misses 3 words → 3 practice words
     fake_asr["words"] = words_for(p["text"], drop={1, 3, 5})
     assert assess(client, child["id"], p["id"], audio_files["wav"], "audio/wav").status_code == 200
     targets = [toks[1], toks[3], toks[5]]
 
+    # level 1 of class 1 → 12–18 words
     story_words = (targets + ["सुबह", "सूरज", "निकला", "चिड़िया", "गाना", "गाती", "है", "बच्चे",
-                              "खेलते", "हैं", "माँ", "खाना", "बनाती", "है", "सब", "खुश", "हैं",
-                              "दादी", "कहानी", "सुनाती", "है", "आज", "अच्छा", "दिन", "है"])[:26]
-    story = " ".join(story_words[:13]) + "। " + " ".join(story_words[13:]) + "।"
+                              "खेलते", "हैं", "माँ", "खाना", "बनाती", "है"])[:16]
+    story = " ".join(story_words[:8]) + "। " + " ".join(story_words[8:]) + "।"
     replies = {"story": story}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -170,15 +171,19 @@ def test_passages_generated_story(client, engine, fake_asr, audio_files, monkeyp
     feedback.reset_cache()
 
     g = client.get(f"/api/passages/next?child_id={child['id']}").json()
-    assert g["source"] == "generated" and g["grade"] == 1
-    assert passage_logic.validate_story(g["text"], 1, targets)
+    assert g["source"] == "generated" and g["grade"] == 1 and g["level"] == 1
+    assert passage_logic.validate_story(g["text"], 1, targets, level=1)
+    # not read yet → the same generated story is offered again (no regeneration)
+    assert client.get(f"/api/passages/next?child_id={child['id']}").json()["id"] == g["id"]
+    fake_asr["words"] = words_for(g["text"], drop={0})
+    assert assess(client, child["id"], g["id"], audio_files["wav"], "audio/wav").status_code == 200
 
-    # invalid stories (English / too short / unsafe word) → seed rotation, nothing saved
+    # invalid stories (English / too short / unsafe word / too long for level 1) → seed, nothing saved
     for bad in ["Once upon a time there was a cat.", "राम घर गया।",
-                story.replace("सूरज", "बंदूक")]:
+                story.replace("सूरज", "बंदूक"), story + " " + story]:
         replies["story"] = bad
         r = client.get(f"/api/passages/next?child_id={child['id']}").json()
-        assert r["source"] == "seed" and r["id"] != p["id"]
+        assert r["source"] == "seed" and r["id"] not in (p["id"], g["id"])
     with Session(engine) as s:
         assert len(db.list_passages(s, 1, source="generated")) == 1
 
