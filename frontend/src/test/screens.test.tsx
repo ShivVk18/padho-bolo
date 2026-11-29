@@ -1,11 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { AssessResult, Child } from "@contracts/types";
 import Result from "@/pages/Result";
 import { AppContext, type AppState } from "@/state/context";
 import { DEFAULT_PREFS } from "@/lib/prefs";
-import { demoBackend } from "@/lib/service";
+import { demoBackend, type Backend } from "@/lib/service";
+import { testQueryClient } from "./renderApp";
 
 const child: Child = { id: 7, name: "रिया", grade: 2, avatar: "lion", reading_language: "hi", created_at: "2026-11-28T00:00:00Z" };
 
@@ -40,6 +42,7 @@ function state(over: Partial<AppState> = {}): AppState {
     updatePrefs: () => {},
     mode: "server",
     health: { kind: "unknown" },
+    connection: "online",
     demo: false,
     enterDemo: () => {},
     exitDemo: () => {},
@@ -48,6 +51,8 @@ function state(over: Partial<AppState> = {}): AppState {
     children: [child],
     child,
     addChild: async () => child,
+    selectChild: () => {},
+    removeChild: async () => {},
     setReadingLanguage: async () => {},
     passage: null,
     loadPassage: async () => null,
@@ -62,33 +67,41 @@ function state(over: Partial<AppState> = {}): AppState {
   };
 }
 
+function backendWith(r: AssessResult): Backend {
+  return { ...demoBackend, kind: "server", getAttempt: vi.fn(async () => r) };
+}
+
 function renderResult(s: AppState) {
+  const r = s.result ?? result;
+  const st = { ...s, backend: s.backend === demoBackend ? backendWith(r) : s.backend };
   return render(
-    <AppContext.Provider value={s}>
-      <MemoryRouter initialEntries={["/result"]}>
-        <Routes>
-          <Route path="/result" element={<Result />} />
-          <Route path="/read" element={<p>READ SCREEN</p>} />
-          <Route path="/" element={<p>HOME</p>} />
-        </Routes>
-      </MemoryRouter>
-    </AppContext.Provider>,
+    <QueryClientProvider client={testQueryClient()}>
+      <AppContext.Provider value={st}>
+        <MemoryRouter initialEntries={[`/result/${r.attempt_id}`]}>
+          <Routes>
+            <Route path="/result/:attemptId" element={<Result />} />
+            <Route path="/read/:passageId" element={<p>READ SCREEN</p>} />
+            <Route path="/home" element={<p>HOME</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AppContext.Provider>
+    </QueryClientProvider>,
   );
 }
 
 describe("Result screen", () => {
-  it("shows the CWPM circle coloured by band", () => {
+  it("shows the CWPM circle coloured by band", async () => {
     renderResult(state());
-    const circle = screen.getByTestId("cwpm-circle");
+    const circle = await screen.findByTestId("cwpm-circle");
     expect(circle).toHaveAttribute("data-band", "yellow");
     expect(within(circle).getByText("42")).toBeInTheDocument();
     expect(within(circle).getByText("शब्द प्रति मिनट")).toBeInTheDocument();
     expect(screen.getByText("+5 शब्द")).toBeInTheDocument();
   });
 
-  it("marks all four word statuses with icons that have accessible names", () => {
+  it("marks all four word statuses with icons that have accessible names", async () => {
     renderResult(state());
-    const marks = screen.getByTestId("word-marks");
+    const marks = await screen.findByTestId("word-marks");
     expect(within(marks).getByRole("img", { name: "सही" })).toHaveTextContent("✓");
     expect(within(marks).getByRole("img", { name: "अलग पढ़ा — सुना: खड़ी" })).toHaveTextContent("✗");
     expect(within(marks).getByRole("img", { name: "छूट गया" })).toHaveTextContent("—");
@@ -102,9 +115,9 @@ describe("Result screen", () => {
     expect((marks.querySelector('[data-status="skipped"] span') as HTMLElement).style.textDecorationLine).toBe("line-through");
   });
 
-  it("has a legend with all four statuses", () => {
+  it("has a legend with all four statuses", async () => {
     renderResult(state());
-    const legend = screen.getByRole("list", { name: "निशान का मतलब" });
+    const legend = await screen.findByRole("list", { name: "निशान का मतलब" });
     for (const name of ["सही", "अलग पढ़ा", "छूट गया", "फिर देखें"]) {
       expect(within(legend).getByRole("img", { name })).toBeInTheDocument();
     }
@@ -128,10 +141,10 @@ describe("Result screen", () => {
       word_results: result.word_results.map((w) => ({ word: w.word, status: "skipped" })),
     };
     renderResult(state({ result: empty }));
-    expect(screen.getByTestId("result-empty")).toBeInTheDocument();
+    expect(await screen.findByTestId("result-empty")).toBeInTheDocument();
     expect(screen.queryByTestId("cwpm-circle")).toBeNull();
     expect(document.body.textContent).not.toMatch(/fail|असफल/i);
     await userEvent.click(screen.getByRole("button", { name: "फिर से कोशिश करें" }));
-    expect(screen.getByText("READ SCREEN")).toBeInTheDocument();
+    expect(await screen.findByText("READ SCREEN")).toBeInTheDocument();
   });
 });
