@@ -14,9 +14,9 @@ import { getDb } from "./db";
 import { feedbackEn, weeklySummary } from "./feedback";
 import type { ListenResult } from "./webspeech";
 import { LOCAL_PASSAGES, pickLocalPassage } from "@/data/passages";
+import { cachedLevel } from "./levelCache";
 import { DEMO_CHECK_MS, demoChild, demoPassage, demoProgress, demoResult } from "@/data/demo";
 import { assessLocally } from "./live/offline";
-import type { AssessExtras } from "./live/reading";
 import { loadChildrenCache, saveChildrenCache } from "./prefs";
 
 /** The language the child reads (children created before v2 default to Hindi). */
@@ -34,6 +34,10 @@ export interface AssessInput {
   passage: Passage;
   audio?: Blob;
   listen?: ListenResult;
+  /** idempotency key (WS → upload fallback, offline sync) */
+  clientAttemptId?: string;
+  /** links an upload to the live session it replaced */
+  liveSessionId?: string;
 }
 
 export interface Backend {
@@ -110,7 +114,7 @@ export const serverBackend: Backend = {
   },
   // A2: upload path (WS fallback). Idempotent on client_attempt_id (contracts/api.md v3).
   assess: async (input) => {
-    const { child, passage, audio, clientAttemptId, liveSessionId } = input as AssessInput & AssessExtras;
+    const { child, passage, audio, clientAttemptId, liveSessionId } = input;
     if (!audio) throw new Error("audio_missing");
     const r = await api.assess(audio, child.id, passage.id, { clientAttemptId, liveSessionId });
     const language = r.language ?? passage.language ?? "hi";
@@ -205,7 +209,7 @@ export const localBackend: Backend = {
     const language = readingLangOf(child);
     const mine = await getDb().attempts.where("child_id").equals(child.id).sortBy("started_at");
     const last = mine.filter((a) => (a.language ?? "hi") === language).pop();
-    return pickLocalPassage(child.grade, last?.passage_id ?? null, Math.random, language);
+    return pickLocalPassage(child.grade, last?.passage_id ?? null, Math.random, language, cachedLevel(child.id, language));
   },
   getPassage: async (id) => {
     const p = LOCAL_PASSAGES.find((x) => String(x.id) === String(id));
@@ -233,7 +237,7 @@ export const localBackend: Backend = {
   },
   // A2: Web Speech + client scoring, stored in Dexie with pending-sync fields (lib/live/offline.ts).
   assess: async (input) => {
-    const { child, passage, listen, clientAttemptId } = input as AssessInput & AssessExtras;
+    const { child, passage, listen, clientAttemptId } = input;
     return assessLocally({ child, passage, listen, clientAttemptId });
   },
   progress: async (child) => {

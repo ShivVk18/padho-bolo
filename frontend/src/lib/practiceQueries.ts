@@ -1,6 +1,7 @@
 // Learning-loop queries that also work offline and in demo mode (Agent 3).
 // Keys extend qk.practice / qk.level with the data source, so invalidateAfterAttempt
 // (prefix ["practice", childId] / ["level", childId]) refreshes them.
+import { rememberLevel } from "./levelCache";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { Child, LevelInfo, PracticeList, ReadingLanguage } from "@contracts/types";
 import { demoResult } from "@/data/demo";
@@ -63,7 +64,11 @@ export function useLearnLevel(child: Child | null): UseQueryResult<LevelInfo> {
   return useQuery({
     queryKey: [...qk.level(child?.id ?? 0, lang), source],
     queryFn: async (): Promise<LevelInfo> => {
-      if (source === "server") return api.level(child!.id, lang);
+      if (source === "server") {
+        const info = await api.level(child!.id, lang);
+        rememberLevel(child!.id, lang, info.level); // offline stories then match the level
+        return info;
+      }
       return {
         language: lang,
         grade: child!.grade,

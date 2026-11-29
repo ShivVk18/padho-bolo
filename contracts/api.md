@@ -214,13 +214,13 @@ New error codes: `attempt_not_found` (404), `word_invalid` (422, empty or too-lo
   mastered words. `reason` = the category with the most occurrences (ties: wrong > skipped > check > pause).
 - **Practice check**: transcribe (main model, vad on, `expected_text=word` used ONLY by the mock), normalise with
   `scoring.normalise_word`, correct = any recognised token equals the target, or (target ≥ 5 chars and char edit distance ≤ 1).
-  Update `PracticeStat` (attempts, correct_count, correct_streak (reset on a wrong attempt), mastered_at when the streak hits 3).
+  Update `PracticeStat` (attempts, correct_count, correct_streak (reset on a wrong attempt), mastered_at when the streak hits 3; a mastered word stays mastered).
   Feedback (template; LLM optional and validated): correct → "शाबाश! '{word}' बिल्कुल सही।" ; wrong → "लगभग! फिर से सुनो और बोलो।".
   English: "Well done! '{word}' is exactly right." / "Almost! Listen again and say it."
 - **Levels**: 5 per grade, start at 1, stored per (child, language) in `ChildLevel`. **Up**: the last 3 attempts at the current level
   are all green band AND each has accuracy ≥ 0.90 → level + 1 (max 5); the streak then restarts. **Down**: 3 consecutive red attempts
   → level − 1 (min 1); never announced negatively (message_hi "आज आसान कहानी पढ़ेंगे।"). `progress_to_next` = qualifying
-  streak / 3. rule_hi: "लगातार 3 कहानियाँ हरे रंग में और 90% सही पढ़ने पर अगला लेवल।"
+  streak / 3 (1.0 at level 5). Only attempts read AT the current level count, so streaks restart after a change. rule_hi: "लगातार 3 कहानियाँ हरे रंग में और 90% सही पढ़ने पर अगला लेवल।"
 - **Passage selection**: passages at the child's grade and level (if none, the nearest level); prefer ones containing current practice
   words; LLM generation (if available, ≥ 1 practice word) at the level's length with up to 3 practice words (validated); else
   rotate, **never repeating the last 2 passages** read in that language (if the pool allows).
