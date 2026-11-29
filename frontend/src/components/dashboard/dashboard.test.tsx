@@ -170,7 +170,7 @@ describe("Dashboard screen", () => {
     expect(await screen.findByTestId("dashboard-error", {}, { timeout: 4000 })).toBeInTheDocument();
     await waitFor(() => expect(s.say).toHaveBeenCalledWith(expect.stringContaining("फिर से कोशिश")));
     const before = spy.mock.calls.length;
-    await userEvent.click(screen.getByRole("button", { name: /फिर से कोशिश करें/ }));
+    await userEvent.click(screen.getByRole("button", { name: /फिर कोशिश करें/ }));
     await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(before));
   });
 

@@ -18,7 +18,7 @@ export default function Settings() {
   useSpeakOnEnter(spoken);
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-28 pt-2" data-testid="settings-page">
+    <div className="flex w-full flex-1 flex-col gap-5 pt-2" data-testid="settings-page">
       <h1 className="sr-only">{t("settings")}</h1>
       <NoVoiceNote text={spoken} />
 

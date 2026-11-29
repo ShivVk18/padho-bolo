@@ -19,7 +19,7 @@ export function DashboardHeader({ data }: { data: DashboardData }) {
   const summary = lang === "hi" ? rh.summary_hi : rh.summary_en;
   return (
     <section
-      className="flex flex-col gap-4 rounded-card p-5 shadow-card lg:col-span-2"
+      className="flex flex-col gap-4 rounded-card p-5 shadow-card md:col-span-2"
       style={{ background: HEALTH_BG[rh.status] }}
       data-testid="dashboard-header"
     >
@@ -87,9 +87,9 @@ export function DashboardView({
   }
   const steps = lang === "hi" ? data.next_steps_hi : data.next_steps_en;
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-testid="dashboard">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2" data-testid="dashboard">
       <DashboardHeader data={data} />
-      <div className="lg:col-span-2">
+      <div className="md:col-span-2">
         <KpiGrid data={data} />
       </div>
       <CwpmChart data={data} />
@@ -98,10 +98,10 @@ export function DashboardView({
       <ActivityCalendar data={data} />
       <DifficultWords data={data} language={language} />
       <NextSteps steps={steps} />
-      <div className="lg:col-span-2">
+      <div className="md:col-span-2">
         <RecentAttempts data={data} />
       </div>
-      <p className="text-center text-sm text-muted lg:col-span-2">
+      <p className="text-center text-sm text-muted md:col-span-2">
         🎯 {lang === "hi" ? data.benchmark.label_hi : data.benchmark.label_en} ·{" "}
         <Link to="/dashboard/all" className="inline-flex min-h-12 items-center underline">
           {t("dash_all_link")}

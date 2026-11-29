@@ -1,7 +1,6 @@
 // /dashboard — the selected child's progress dashboard (Agent 4). Voice-first, mobile-first.
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { useScreenMeta } from "@/components/shell/screenMeta";
 import { DashboardView } from "@/components/dashboard/DashboardView";
 import { demoDashboard } from "@/components/dashboard/demoData";
@@ -11,8 +10,8 @@ import { dashboardSource } from "@/components/dashboard/useDashboardSource";
 import { NoVoiceNote, OwlSays, Pill } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
-import { api } from "@/lib/api";
-import { qk } from "@/lib/queryKeys";
+import { ErrorState } from "@/components/shell/QueryState";
+import { useDashboard } from "@/lib/queries";
 import { readingLangOf } from "@/lib/service";
 import { useApp } from "@/state/context";
 
@@ -25,12 +24,8 @@ export default function Dashboard() {
   const language = readingLangOf(child);
   const [starting, setStarting] = useState(false);
 
-  const q = useQuery({
-    queryKey: child ? qk.dashboard(child.id, language) : ["dashboard", "none"],
-    queryFn: () => api.dashboard(child!.id, language),
-    enabled: !!child && source === "server",
-    retry: 1,
-  });
+  // disabled by A1's hook while the server is unreachable (and in demo)
+  const q = useDashboard(source === "server" ? child : null);
   const demo = useMemo(() => (source === "demo" ? demoDashboard(language, child?.name) : null), [source, language, child?.name]);
   const data = demo ?? (source === "server" ? q.data : undefined);
 
@@ -44,7 +39,7 @@ export default function Dashboard() {
         : lang === "hi"
           ? data.reading_health.summary_hi
           : data.reading_health.summary_en;
-  } else if (q.isError) spoken = t("dash_error");
+  }
 
   useScreenMeta({ title: t("dash_title", { name }), speak: spoken || undefined });
   useSpeakOnEnter(spoken);
@@ -66,7 +61,7 @@ export default function Dashboard() {
   if (!child) return null;
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pb-28 pt-2 lg:max-w-5xl" data-testid="dashboard-page">
+    <div className="flex w-full flex-1 flex-col gap-4 pt-2" data-testid="dashboard-page">
       {(pull > 0 || (q.isFetching && !q.isLoading)) && (
         <p
           className="text-center font-heading text-muted"
@@ -95,24 +90,12 @@ export default function Dashboard() {
         </section>
       )}
 
-      {source === "server" && q.isLoading && <DashboardSkeleton />}
+      {source === "server" && q.isPending && <DashboardSkeleton />}
 
       {source === "server" && q.isError && !q.data && (
-        <section className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card" role="alert" data-testid="dashboard-error">
-          <OwlSays mood="thinking" size={110}>
-            {t("dash_error")}
-          </OwlSays>
-          <NoVoiceNote text={t("dash_error")} />
-          <Pill
-            onClick={() => {
-              void app.say(t("dash_retry"));
-              void q.refetch();
-            }}
-            icon={<span aria-hidden="true">🔄</span>}
-          >
-            {t("dash_retry")}
-          </Pill>
-        </section>
+        <div data-testid="dashboard-error">
+          <ErrorState error={q.error} message={t("dash_error")} onRetry={() => void q.refetch()} />
+        </div>
       )}
 
       {data && <DashboardView data={data} language={language} onStart={() => void startStory()} starting={starting} />}
