@@ -17,7 +17,7 @@ from typing import Any, Optional
 from sqlmodel import Session, col, select
 
 from app.models import Attempt, Child, PracticeStat, utcnow
-from app.scoring import _char_distance, normalise_word, tokenise
+from app.scoring import _char_distance, normalise_word, phonetic_key, tokenise
 
 WINDOW_DAYS = 14
 MAX_WORDS = 5
@@ -98,7 +98,7 @@ def is_match(target: str, heard_token: str) -> bool:
     t, h = normalise_word(target), normalise_word(heard_token)
     if not t or not h:
         return False
-    if t == h:
+    if t == h or phonetic_key(target) == phonetic_key(heard_token):  # sound-alike (spec §1b)
         return True
     return len(t) >= FUZZY_MIN_CHARS and _char_distance(t, h) <= 1
 

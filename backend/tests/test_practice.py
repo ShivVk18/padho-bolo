@@ -186,3 +186,11 @@ def test_practice_mock_asr_is_always_correct():
     words = asr.mock_words("खिड़की", 1.0, "word", "hi")
     assert [w["word"] for w in words] == ["खिड़की"]
     assert practice.is_match("खिड़की", words[0]["word"])
+
+
+def test_sound_alike_practice_words_count_as_correct():
+    """Spec §1b: recogniser confusions (aspiration, flap, vowel length, nasal) are not the child's mistake."""
+    from app.practice import is_match
+
+    assert is_match("घर", "गर") and is_match("पेड़", "पेर") and is_match("हैं", "है") and is_match("अच्छी", "अची")
+    assert not is_match("घर", "घी") and not is_match("आम", "केला")

@@ -148,3 +148,8 @@ describe("per-device memory", () => {
     expect(noteLevel(1, "en", 1, t0).easier).toBe(false);
   });
 });
+
+test("sound-alike practice words count as correct (spec §1b), real misreadings do not", () => {
+  expect(isMatch("घर", "गर") && isMatch("पेड़", "पेर") && isMatch("हैं", "है") && isMatch("अच्छी", "अची")).toBe(true);
+  expect(isMatch("घर", "घी") || isMatch("आम", "केला")).toBe(false);
+});

@@ -1,4 +1,4 @@
-// Deterministic oral-reading-fluency scorer (contracts/scoring-spec.md v2: Hindi + English).
+// Deterministic oral-reading-fluency scorer (contracts/scoring-spec.md v3: Hindi + English, sound-alike matching).
 // Mirrors backend/app/scoring.py exactly. No dependencies.
 import type { Band, LongPause, ReadingLanguage, RecognisedWord, ScoreResult, WordResult, WordStatus } from "@contracts/types";
 
@@ -18,6 +18,34 @@ const PUNCT_RE = /[।॥,.?!";:\-–—()[\]“”…]/g;
 /** Apostrophe characters: removed from comparison keys, trimmed from token edges. */
 const APOS_RE = /['’‘ʼ]/g;
 const EDGE_APOS_RE = /^['’‘ʼ]+|['’‘ʼ]+$/g;
+
+// Spec §1b — sound-alike key: speech recognisers confuse these Hindi sounds/spellings even for a
+// perfect reader. Mirrors app.scoring.phonetic_key exactly.
+const FLAP: [string, string][] = [
+  ["\u0921\u093c", "र"],
+  ["\u0922\u093c", "र"],
+  ["\u095c", "र"],
+  ["\u095d", "र"],
+];
+const DROP_RE = /[\u0902\u0903\u094d]/g; // anusvara, visarga, virama (halant)
+/** A nasal + halant before a stop (क…भ) is the anusvara: सुन्दर ≈ सुंदर. */
+const NASAL_CONJ_RE = /[ङञणनम]\u094d(?=[\u0915-\u092d])/g;
+const PHONETIC_1: Record<string, string> = { ख: "क", घ: "ग", छ: "च", झ: "ज", ठ: "ट", ढ: "ड", थ: "त", ध: "द", फ: "प", भ: "ब" };
+const PHONETIC_2: Record<string, string> = {
+  ट: "त", ड: "द", ण: "न", श: "स", ष: "स", व: "ब",
+  "ी": "ि", "ू": "ु", "ै": "े", "ौ": "ो",
+  ई: "य", इ: "य", ए: "य", ऐ: "य", ऊ: "उ", औ: "ओ",
+};
+
+export function phoneticKey(s: string): string {
+  let t = s.normalize("NFC");
+  for (const [k, v] of FLAP) t = t.split(k).join(v);
+  t = normaliseWord(t).replace(NASAL_CONJ_RE, "").replace(DROP_RE, "");
+  const mapped = Array.from(t, (ch) => PHONETIC_1[ch] ?? ch).map((ch) => PHONETIC_2[ch] ?? ch);
+  const out: string[] = [];
+  for (const ch of mapped) if (out[out.length - 1] !== ch) out.push(ch);
+  return out.join("");
+}
 
 /** Normalise a token for comparison (spec §1). */
 export function normaliseWord(s: string): string {
@@ -110,6 +138,7 @@ function align(e: string[], r: string[]): Op[] {
 interface Rec {
   heard: string;
   key: string;
+  ph: string;
   start: number;
   end: number;
   prob: number | null;
@@ -125,11 +154,13 @@ export function score(
 
   const expDisplay: string[] = [];
   const expKeys: string[] = [];
+  const expPh: string[] = [];
   for (const tok of tokenise(expectedText)) {
     const key = normaliseWord(tok);
     if (key) {
       expDisplay.push(tok);
       expKeys.push(key);
+      expPh.push(phoneticKey(tok) || key);
     }
   }
 
@@ -139,6 +170,7 @@ export function score(
       recs.push({
         heard: tok,
         key: normaliseWord(tok),
+        ph: phoneticKey(tok) || normaliseWord(tok),
         start: Number(item.start ?? 0),
         end: Number(item.end ?? 0),
         prob: item.prob == null ? null : Number(item.prob),
@@ -146,9 +178,10 @@ export function score(
     }
   }
 
+  // Alignment compares sound-alike keys (spec §3).
   const ops = align(
-    expKeys,
-    recs.map((r) => r.key),
+    expPh,
+    recs.map((r) => r.ph),
   );
 
   const wordResults: WordResult[] = new Array<WordResult>(expDisplay.length);
@@ -159,7 +192,7 @@ export function score(
       const rc = recs[j];
       const ek = expKeys[i];
       let status: WordStatus;
-      if (ek === rc.key) {
+      if (ek === rc.key || expPh[i] === rc.ph) {
         status = rc.prob !== null && rc.prob < LOW_PROB_THRESHOLD ? "check" : "correct";
       } else if (Array.from(ek).length >= 3 && charDistance(ek, rc.key) <= 1) {
         status = "check";

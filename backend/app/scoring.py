@@ -10,7 +10,7 @@ import re
 import unicodedata
 from typing import Any, Literal, Optional, TypedDict
 
-__all__ = ["BANDS", "normalise_word", "tokenise", "score", "band_for"]
+__all__ = ["BANDS", "normalise_word", "phonetic_key", "tokenise", "score", "band_for"]
 
 # language -> grade -> (yellow_from, green_from). One table per language (spec §8).
 # English thresholds are conservative starting points for Indian ESL learners (configuration).
@@ -35,6 +35,7 @@ _Op = Literal["diag", "skip", "ins"]
 class _Rec(TypedDict):
     heard: str
     key: str
+    ph: str
     start: float
     end: float
     prob: Optional[float]
@@ -49,6 +50,42 @@ def normalise_word(s: str) -> str:
     for a in _APOSTROPHES:
         s = s.replace(a, "")
     return s.lower()
+
+
+# Spec §1b — speech recognisers confuse these Hindi sounds/spellings even for a perfect reader
+# (measured: Whisper small on clean Hindi speech marked ~1/3 of correctly read words wrong).
+_FLAP = {"\u0921\u093c": "र", "\u0922\u093c": "र", "\u095c": "र", "\u095d": "र"}  # ड़ ढ़ → र
+_DROP = "\u0902\u0903\u094d"  # anusvara, visarga, virama (halant)
+# A nasal + halant before a stop (क…भ) is the same sound as the anusvara: सुन्दर ≈ सुंदर, पम्प ≈ पंप.
+_NASAL_CONJ = re.compile("[ङञणनम]\u094d(?=[\u0915-\u092d])")
+_PHONETIC = str.maketrans({
+    # aspirated → plain
+    "ख": "क", "घ": "ग", "छ": "च", "झ": "ज", "ठ": "ट", "ढ": "ड", "थ": "त", "ध": "द", "फ": "प", "भ": "ब",
+})
+_PHONETIC2 = str.maketrans({
+    # retroflex → dental; sibilants; व/ब
+    "ट": "त", "ड": "द", "ण": "न", "श": "स", "ष": "स", "व": "ब",
+    # long → short vowel signs; ai/au → e/o
+    "ी": "ि", "ू": "ु", "ै": "े", "ौ": "ो",
+    # independent vowels; इ / ए after a consonant are heard as य
+    "ई": "य", "इ": "य", "ए": "य", "ऐ": "य", "ऊ": "उ", "औ": "ओ",
+})
+
+
+def phonetic_key(s: str) -> str:
+    """Sound-alike key for matching (spec §1b). Latin text is unchanged apart from normalise_word."""
+    t = unicodedata.normalize("NFC", s)
+    for k, v in _FLAP.items():
+        t = t.replace(k, v)
+    t = normalise_word(t)
+    t = _NASAL_CONJ.sub("", t)  # सुन्दर ≈ सुंदर: a nasal + halant before a consonant is the anusvara
+    t = "".join(ch for ch in t if ch not in _DROP)
+    t = t.translate(_PHONETIC).translate(_PHONETIC2)
+    out: list[str] = []
+    for ch in t:  # collapse geminates / repeated letters (अच्छी → अची)
+        if not out or out[-1] != ch:
+            out.append(ch)
+    return "".join(out)
 
 
 def tokenise(text: str) -> list[str]:
@@ -135,11 +172,13 @@ def score(
     # Expected words
     exp_display: list[str] = []
     exp_keys: list[str] = []
+    exp_ph: list[str] = []
     for tok in tokenise(expected_text):
         key = normalise_word(tok)
         if key:
             exp_display.append(tok)
             exp_keys.append(key)
+            exp_ph.append(phonetic_key(tok) or key)
 
     # Recognised words
     recs: list[_Rec] = []
@@ -152,14 +191,14 @@ def score(
                 {
                     "heard": tok,
                     "key": normalise_word(tok),
+                    "ph": phonetic_key(tok) or normalise_word(tok),
                     "start": float(item.get("start", 0.0)),
                     "end": float(item.get("end", 0.0)),
                     "prob": None if prob is None else float(prob),
                 }
             )
-    rec_keys = [rc["key"] for rc in recs]
-
-    ops = _align(exp_keys, rec_keys)
+    # Alignment compares sound-alike keys (spec §3), so a recogniser spelling variant costs nothing.
+    ops = _align(exp_ph, [rc["ph"] for rc in recs])
 
     word_results: list[dict[str, Any]] = [{} for _ in exp_display]
     rec_to_exp: list[Optional[int]] = [None] * len(recs)
@@ -168,7 +207,7 @@ def score(
         if op == "diag":
             rc = recs[j]
             ek = exp_keys[i]
-            if ek == rc["key"]:
+            if ek == rc["key"] or exp_ph[i] == rc["ph"]:
                 status = "correct"
                 if rc["prob"] is not None and rc["prob"] < LOW_PROB_THRESHOLD:
                     status = "check"

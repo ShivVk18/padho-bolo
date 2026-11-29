@@ -1,5 +1,5 @@
 {
-  "spec_version": 2,
+  "spec_version": "3",
   "cases": [
     {
       "name": "perfect_read",
@@ -905,7 +905,7 @@
     },
     {
       "name": "near_miss_short_word_is_wrong",
-      "note": "expected key length 2 (<3) so a 1-char diff stays wrong",
+      "note": "expected key length 2 (<3) and not a sound-alike (घर vs घी): stays wrong",
       "language": "hi",
       "expected_text": "वह घर गया",
       "grade": 2,
@@ -917,7 +917,7 @@
           "prob": 0.9
         },
         {
-          "word": "घड़",
+          "word": "घी",
           "start": 0.5,
           "end": 0.9,
           "prob": 0.9
@@ -939,7 +939,7 @@
           {
             "word": "घर",
             "status": "wrong",
-            "heard": "घड़"
+            "heard": "घी"
           },
           {
             "word": "गया",
@@ -2340,6 +2340,305 @@
         "duration_sec": 13.6,
         "long_pauses": [],
         "difficult_words": [],
+        "band": "yellow"
+      }
+    },
+    {
+      "name": "phonetic_aspirate_and_flap",
+      "note": "spec §1b: aspirated→plain (घ→ग, ख→क) and ड़→र are recogniser confusions: correct",
+      "language": "hi",
+      "expected_text": "घर में पेड़ और खिड़की है",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "गर",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "में",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "पेर",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "और",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "किरकी",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "है",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "घर",
+            "status": "correct",
+            "heard": "गर"
+          },
+          {
+            "word": "में",
+            "status": "correct",
+            "heard": "में"
+          },
+          {
+            "word": "पेड़",
+            "status": "correct",
+            "heard": "पेर"
+          },
+          {
+            "word": "और",
+            "status": "correct",
+            "heard": "और"
+          },
+          {
+            "word": "खिड़की",
+            "status": "correct",
+            "heard": "किरकी"
+          },
+          {
+            "word": "है",
+            "status": "correct",
+            "heard": "है"
+          }
+        ],
+        "insertions": 0,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 120,
+        "accuracy": 1.0,
+        "duration_sec": 2.9,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "phonetic_vowels_nasal_sibilant",
+      "note": "spec §1b: long/short vowel, dropped nasal (हैं/है), श/ष/स, nasal conjunct (सुन्दर/सुंदर): correct",
+      "language": "hi",
+      "expected_text": "मीना की सोनू सुंदर रोशनी हैं",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "मिना",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "कि",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "सोनु",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "सुन्दर",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        },
+        {
+          "word": "रोषनी",
+          "start": 2.0,
+          "end": 2.4,
+          "prob": 0.9
+        },
+        {
+          "word": "है",
+          "start": 2.5,
+          "end": 2.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "मीना",
+            "status": "correct",
+            "heard": "मिना"
+          },
+          {
+            "word": "की",
+            "status": "correct",
+            "heard": "कि"
+          },
+          {
+            "word": "सोनू",
+            "status": "correct",
+            "heard": "सोनु"
+          },
+          {
+            "word": "सुंदर",
+            "status": "correct",
+            "heard": "सुन्दर"
+          },
+          {
+            "word": "रोशनी",
+            "status": "correct",
+            "heard": "रोषनी"
+          },
+          {
+            "word": "हैं",
+            "status": "correct",
+            "heard": "है"
+          }
+        ],
+        "insertions": 0,
+        "correct": 6,
+        "total": 6,
+        "cwpm": 120,
+        "accuracy": 1.0,
+        "duration_sec": 2.9,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "phonetic_geminate_and_ya",
+      "note": "spec §1b: geminates collapse (अच्छी/अची, बच्चे/बचे); ए/ई after a consonant heard as य (गए/गय): correct",
+      "language": "hi",
+      "expected_text": "अच्छी बच्चे घर गए",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "अची",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "बचे",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "घर",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        },
+        {
+          "word": "गय",
+          "start": 1.5,
+          "end": 1.9,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "अच्छी",
+            "status": "correct",
+            "heard": "अची"
+          },
+          {
+            "word": "बच्चे",
+            "status": "correct",
+            "heard": "बचे"
+          },
+          {
+            "word": "घर",
+            "status": "correct",
+            "heard": "घर"
+          },
+          {
+            "word": "गए",
+            "status": "correct",
+            "heard": "गय"
+          }
+        ],
+        "insertions": 0,
+        "correct": 4,
+        "total": 4,
+        "cwpm": 80,
+        "accuracy": 1.0,
+        "duration_sec": 1.9,
+        "long_pauses": [],
+        "difficult_words": [],
+        "band": "green"
+      }
+    },
+    {
+      "name": "phonetic_real_misreading_stays_wrong",
+      "note": "spec §1b only merges recogniser confusions; a different word is still wrong",
+      "language": "hi",
+      "expected_text": "आम मीठा है",
+      "grade": 2,
+      "recognised_words": [
+        {
+          "word": "केला",
+          "start": 0.0,
+          "end": 0.4,
+          "prob": 0.9
+        },
+        {
+          "word": "मीठा",
+          "start": 0.5,
+          "end": 0.9,
+          "prob": 0.9
+        },
+        {
+          "word": "है",
+          "start": 1.0,
+          "end": 1.4,
+          "prob": 0.9
+        }
+      ],
+      "expected_output": {
+        "word_results": [
+          {
+            "word": "आम",
+            "status": "wrong",
+            "heard": "केला"
+          },
+          {
+            "word": "मीठा",
+            "status": "correct",
+            "heard": "मीठा"
+          },
+          {
+            "word": "है",
+            "status": "correct",
+            "heard": "है"
+          }
+        ],
+        "insertions": 0,
+        "correct": 2,
+        "total": 3,
+        "cwpm": 40,
+        "accuracy": 0.667,
+        "duration_sec": 1.4,
+        "long_pauses": [],
+        "difficult_words": [
+          "आम"
+        ],
         "band": "yellow"
       }
     }

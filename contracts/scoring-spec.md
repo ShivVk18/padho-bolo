@@ -38,6 +38,22 @@ Applied to every token for *comparison only* (display text keeps the original fo
 5. Remove apostrophes `'` U+0027, `’` U+2019, `‘` U+2018, `ʼ` U+02BC (so "can't" == "cant" == "can’t").
 6. Lowercase (affects Latin only).
 
+## 1b. Sound-alike key  `phonetic_key(s) -> str`  (v3)
+
+Speech recognisers write correctly read Hindi with predictable spelling/sound confusions. Measured on clean Hindi
+speech (a perfect reader), Whisper `small` had only 63 % of words exactly right; with this key, 84 %. A word whose
+sound-alike key matches counts as **correct** — the child is never blamed for the recogniser. A genuinely different
+word (आम ↔ केला, घर ↔ घी) still does not match. Applied after `normalise_word`, Devanagari only (Latin unchanged):
+
+1. NFC; ड़ / ढ़ (with or without the nukta, incl. U+095C/U+095D) → र  (पेड़ ≈ पेर, खिड़की ≈ खिरकी)
+2. `normalise_word` (§1)
+3. a nasal (ङ ञ ण न म) + halant before a stop (U+0915–U+092D, क…भ) is removed: सुन्दर ≈ सुंदर
+4. remove anusvara ं, visarga ः, halant ्  (हैं ≈ है, तीस्री ≈ तीसरी)
+5. aspirated → plain: ख→क घ→ग छ→च झ→ज ठ→ट ढ→ड थ→त ध→द फ→प भ→ब
+6. retroflex → dental ट→त ड→द ण→न; श ष → स; व → ब
+7. vowel signs ी→ि ू→ु ै→े ौ→ो; independent ई इ ए ऐ → य, ऊ→उ, औ→ओ  (गए ≈ गई ≈ गय)
+8. collapse runs of the same character (अच्छी ≈ अची, बच्चे ≈ बचे)
+
 ## 2. Tokenisation  `tokenise(text) -> list[str]`
 
 1. Replace every punctuation char with a space. Punctuation set:
@@ -59,7 +75,7 @@ nukta-normalised). Order is preserved.
 
 ## 3. Alignment
 
-Word-level Levenshtein between expected keys `E[0..n)` and recognised keys `R[0..m)`.
+Word-level Levenshtein between expected **sound-alike keys** `E[0..n)` and recognised sound-alike keys `R[0..m)` (§1b, v3).
 Costs: match (keys equal) 0, substitution 1, deletion (expected word skipped) 1,
 insertion (extra recognised word) 1.
 
@@ -76,7 +92,7 @@ Each expected word gets exactly one status; `insertions` = number of insertion s
 ## 4. Word statuses
 
 For each expected word in passage order:
-- diagonal + keys equal → `correct`, `heard` = recognised token
+- diagonal + keys equal **or sound-alike keys equal (§1b)** → `correct`, `heard` = recognised token
 - diagonal + keys differ → `wrong`, `heard` = recognised token — **unless** rule 4a
 - skipped → `skipped`, no `heard` field
 

@@ -1,7 +1,7 @@
 // Practice + level helpers (Agent 3). Pure logic, unit-tested in practice.test.ts.
 // Mirrors the server rules in backend/app/practice.py (contracts/api.md "Learning-loop rules").
 import type { LongPause, PracticeReason, PracticeWord, WordResult } from "@contracts/types";
-import { normaliseWord, tokenise } from "./scoring";
+import { normaliseWord, phoneticKey, tokenise } from "./scoring";
 
 export const MAX_TRIES = 3;
 export const MAX_PRACTICE_WORDS = 5;
@@ -30,7 +30,7 @@ export function isMatch(target: string, heard: string): boolean {
   const t = normaliseWord(target);
   const h = normaliseWord(heard);
   if (!t || !h) return false;
-  if (t === h) return true;
+  if (t === h || phoneticKey(target) === phoneticKey(heard)) return true; // sound-alike (spec §1b)
   return [...t].length >= FUZZY_MIN_CHARS && charDistance(t, h) <= 1;
 }
 

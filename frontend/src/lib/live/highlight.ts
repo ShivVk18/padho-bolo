@@ -3,7 +3,7 @@
 //   rules as backend/app/live_align.py) and the scripted demo.
 // Live statuses only guide the reader; the score always comes from the final pass.
 import type { LiveWordStatus } from "@contracts/types";
-import { normaliseWord, tokenise } from "@/lib/scoring";
+import { phoneticKey, tokenise } from "@/lib/scoring";
 
 export const MAX_BACKWARD = 2;
 
@@ -44,13 +44,13 @@ const similar = (a: string, b: string) => a === b || (Array.from(a).length >= 3 
 
 /** Expected comparison keys, index-aligned with tokenise(text). */
 export function expectedKeys(text: string): string[] {
-  return tokenise(text).map((t) => normaliseWord(t) || "\u0000");
+  return tokenise(text).map((t) => phoneticKey(t) || "\u0000");
 }
 
-/** Normalised keys of recognised text. */
+/** Sound-alike keys of recognised text (spec §1b — same matching as the final score). */
 export function heardKeys(text: string): string[] {
   return tokenise(text)
-    .map(normaliseWord)
+    .map(phoneticKey)
     .filter((k) => k.length > 0);
 }
 

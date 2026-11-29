@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
-from app.scoring import _char_distance, normalise_word, tokenise  # read-only reuse
+from app.scoring import _char_distance, phonetic_key, tokenise  # read-only reuse (sound-alike keys, spec §1b)
 
 MAX_BACKWARD = 2
 # Words that start within this many seconds after a window's start may be cut in half
@@ -43,7 +43,7 @@ def to_live_words(words: Iterable[dict], offset_sec: float) -> list[LiveWord]:
         start = float(w.get("start", 0.0)) + offset_sec
         end = float(w.get("end", start - offset_sec)) + offset_sec
         for tok in tokenise(str(w.get("word", ""))):
-            key = normalise_word(tok)
+            key = phonetic_key(tok)
             if key:
                 out.append(LiveWord(key=key, heard=tok, start=round(start, 3), end=round(end, 3)))
     return out
@@ -126,7 +126,7 @@ class LiveAligner:
     def __post_init__(self) -> None:
         # Index-aligned with app.scoring.tokenise(passage.text) (the contract); a token with an
         # empty normalised form gets a key nothing can match.
-        self.expected = [normalise_word(t) or "\x00" for t in tokenise(self.passage_text)]
+        self.expected = [phonetic_key(t) or "\x00" for t in tokenise(self.passage_text)]
         self.statuses = ["pending"] * len(self.expected)
 
     def update(self, transcript: list[LiveWord]) -> bool:
