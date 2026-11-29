@@ -1,4 +1,6 @@
-# Padho Bolo — API Contract (v2: Hindi + English)
+# Padho Bolo — API Contract (v3: live reading, learning loop, dashboard; on top of v2 Hindi + English)
+
+> **v3 changes are in the section "v3 additions" at the end. Where it conflicts with v2 text above it, v3 wins.**
 
 v2 adds reading languages. Two different "languages" exist and must not be confused:
 - **reading language** (`ReadingLanguage = "hi" | "en"`): the language the CHILD is learning to read.
@@ -15,7 +17,7 @@ No authentication, no API keys.
 
 ### `GET /api/health`
 ```
-200 → Health { whisper: "ready" | "loading" | "error", llm: "available" | "unavailable", version: string }
+200 → Health (v3 — see "v3 additions")
 ```
 Always 200 while the process is up (even if Whisper is still loading).
 The frontend treats the backend as usable only when `whisper == "ready"`.
@@ -165,3 +167,113 @@ def last_passage_id(session, child_id: int, language: str | None = None) -> int 
 ```
 `app.config.settings` (Agent 2) exposes `DATABASE_URL`; `app.db` reads it via
 `from app.config import settings` (fallback to env var / default if import fails).
+
+
+---
+
+# v3 additions
+
+## Changed shapes
+- `Health` → `{ status: "ok"|"degraded", whisper: "ready"|"loading"|"error", live: "ready"|"loading"|"error"|"disabled",
+  llm: "available"|"unavailable", db: "ok"|"error", whisper_model, live_model, asr_mock: bool, version, uptime_sec: int }`.
+  `status` is "ok" iff whisper == "ready" and db == "ok". Still always 200.
+- `Passage` gains `level: 1..5`, and `source` may be `"imported"` (created by an offline sync whose text matched no passage).
+- `AssessResult` gains (always sent by the server): `child_id, passage_id, started_at, level (child's level when reading),
+  level_change: LevelChange | null, client_attempt_id: string | null, source: "upload"|"live"|"imported"`.
+  `LevelChange { from, to, direction: "up"|"down", message_hi, message_en }`, non-null only on the attempt that changed the level.
+- `POST /api/assess` takes the optional extra form fields `live_session_id` (string, informational) and `client_attempt_id` (string ≤ 64).
+  **Idempotent**: if an attempt with that `client_attempt_id` already exists, it returns that attempt (200) without transcribing again.
+- `DELETE /api/children/{id}` also deletes `PracticeStat` and `ChildLevel` rows.
+
+## New endpoints
+```
+GET  /api/children/{id}                 → Child                                  404 child_not_found
+GET  /api/passages/{id}                 → Passage                                404 passage_not_found
+GET  /api/attempts/{id}                 → AttemptDetail (AssessResult + child_id, passage_id, started_at, passage_text, grade)
+                                                                                 404 attempt_not_found
+POST /api/attempts/import  (JSON AttemptImport)  → AssessResult (source "imported")
+     Offline sync. The SERVER re-scores `recognised` with app.scoring (deterministic) using duration_override_sec = duration_sec.
+     Passage: `passage_id` if it exists AND its text == passage_text; else an existing passage with the same text + language;
+     else a new Passage(source="imported", grade, language, level = child's level). Idempotent on client_attempt_id (200, existing attempt).
+     404 child_not_found.
+WS   /api/ws/read?child_id=&passage_id=  → contracts/ws-protocol.md
+GET  /api/children/{id}/practice?language=     → PracticeList { language, words: [{ word, reason: wrong|check|skipped|pause, times }] }
+POST /api/practice (multipart: audio, child_id, word, language?)  → PracticeResult
+     { word, heard, correct, feedback_text_hi, feedback_text_en, attempts, correct_streak, mastered }
+     400 audio_* errors as /assess; 404 child_not_found; 503 asr_loading/asr_error
+GET  /api/children/{id}/level?language=        → LevelInfo { language, grade, level, max_level: 5, progress_to_next, rule_hi, rule_en }
+GET  /api/children/{id}/dashboard?language=    → DashboardData (contracts/types.ts)
+GET  /api/dashboard/overview                   → Overview { children: OverviewChild[] }
+```
+`language` always defaults to the child's `reading_language`.
+New error codes: `attempt_not_found` (404), `word_invalid` (422, empty or too-long practice word).
+
+## Learning-loop rules (Agent 3 implements, everyone relies on them)
+- **Practice words**: from the child's attempts in the last 14 days (that language): count per display word of wrong + check + skipped
+  statuses, plus long-pause `before_word`s. Return up to 5 with the highest count (ties: most recent first), excluding
+  mastered words. `reason` = the category with the most occurrences (ties: wrong > skipped > check > pause).
+- **Practice check**: transcribe (main model, vad on, `expected_text=word` used ONLY by the mock), normalise with
+  `scoring.normalise_word`, correct = any recognised token equals the target, or (target ≥ 5 chars and char edit distance ≤ 1).
+  Update `PracticeStat` (attempts, correct_count, correct_streak (reset on a wrong attempt), mastered_at when the streak hits 3).
+  Feedback (template; LLM optional and validated): correct → "शाबाश! '{word}' बिल्कुल सही।" ; wrong → "लगभग! फिर से सुनो और बोलो।".
+  English: "Well done! '{word}' is exactly right." / "Almost! Listen again and say it."
+- **Levels**: 5 per grade, start at 1, stored per (child, language) in `ChildLevel`. **Up**: the last 3 attempts at the current level
+  are all green band AND each has accuracy ≥ 0.90 → level + 1 (max 5); the streak then restarts. **Down**: 3 consecutive red attempts
+  → level − 1 (min 1); never announced negatively (message_hi "आज आसान कहानी पढ़ेंगे।"). `progress_to_next` = qualifying
+  streak / 3. rule_hi: "लगातार 3 कहानियाँ हरे रंग में और 90% सही पढ़ने पर अगला लेवल।"
+- **Passage selection**: passages at the child's grade and level (if none, the nearest level); prefer ones containing current practice
+  words; LLM generation (if available, ≥ 1 practice word) at the level's length with up to 3 practice words (validated); else
+  rotate, **never repeating the last 2 passages** read in that language (if the pool allows).
+- **Seed bank**: ≥ 3 original Hindi passages per (grade, level) = 45. Length grows with level within the grade
+  (see `app.passages.LEVEL_WORDS`). Higher levels use more conjuncts (संयुक्त अक्षर). The existing English seeds are kept and
+  assigned levels; English falls back to the nearest level.
+
+## Reading-health score (Agent 4 implements; deterministic, documented in code + README)
+`score = 40·min(1, latest_cwpm / grade_target_low) + 25·accuracy_7d + 20·trend + 15·(days_active_last_7 / 7)`, rounded,
+where trend = 1 (improving: avg cwpm of the last 7 days > the previous 7 days by ≥ 2), 0.5 (steady or not enough data), 0 (declining by ≥ 2).
+`≥ 70 strong`, `40–69 growing`, `< 40 needs_support`. Wording is always kind ("थोड़ी और मदद चाहिए", never "fail").
+Benchmark: grade_target_low/high come from `app.scoring.BANDS` (green_from) plus constants in `app/dashboard.py`
+with these exact values (Hindi NIPUN-aligned): hi {1: (25, 45), 2: (45, 60), 3: (60, 75)},
+en {1: (20, 40), 2: (30, 60), 3: (40, 80)}. label_hi e.g. "कक्षा 2 का लक्ष्य: 45–60 शब्द प्रति मिनट".
+
+## ASR mock (`ASR_MOCK=1`, for CI / E2E; LEAD implements in `app/asr.py`)
+- `asr.status()` is "ready" immediately; no model is loaded.
+- `asr.mock_words(expected_text, duration_sec, mode)`:
+  - `mode="final"`: every expected token, 0.4 s apart starting at 0.3 s; tokens at index % 6 == 4 replaced by a wrong word
+    ("कमल" for hi, "apple" for en) — so results are yellow/green with some red words.
+  - `mode="live"`: the first `ceil(duration_sec × 2.5)` tokens of the same sequence.
+  - `mode="word"`: the expected text exactly (practice is always correct in the mock).
+- `asr.transcribe(wav_path, language, expected_text=None, mode="final")` uses the mock when ASR_MOCK is on.
+  **expected_text is NEVER passed to real Whisper.**
+
+## Internal module contract v3 (backend)
+```python
+# app.attempt_service (LEAD) — the ONE place an attempt is finalised (upload, WebSocket, import)
+def finalize_attempt(session, child, passage, words: list[dict], *, duration_override_sec: float | None = None,
+                     client_attempt_id: str | None = None, source: str = "upload",
+                     started_at: datetime | None = None) -> dict          # AssessResult JSON dict
+def find_by_client_id(session, client_attempt_id: str | None) -> Attempt | None
+def attempt_result(session, attempt) -> dict                             # AssessResult dict for a stored Attempt
+def attempt_detail(session, attempt) -> dict                             # AttemptDetail dict
+# blocking (DB + optional LLM): call via asyncio.to_thread from async code, with its own Session(db.engine)
+
+# app.levels (Agent 3)
+MAX_LEVEL = 5
+def get_level(session, child_id: int, language: str) -> int
+def level_info(session, child, language: str) -> dict                   # LevelInfo
+def apply_attempt(session, child, attempt) -> dict | None                # LevelChange or None; called by finalize_attempt AFTER save
+
+# app.practice (Agent 3)
+def practice_words(session, child_id: int, language: str, now: datetime | None = None) -> list[dict]
+def check_word(session, child, word: str, recognised: list[dict], language: str) -> dict   # PracticeResult
+
+# app.dashboard (Agent 4)
+def build_dashboard(session, child, language: str, now: datetime | None = None) -> dict    # DashboardData
+def build_overview(session, now: datetime | None = None) -> dict                           # Overview
+
+# app.live (Agent 2) — ReadingSession, SessionManager; app.routes.ws (Agent 2)
+```
+New tables (LEAD, in `app.models`): `ChildLevel(child_id, language, level, updated_at)` and
+`PracticeStat(child_id, language, word, attempts, correct_count, correct_streak, last_heard, last_practiced, mastered_at)`.
+`Attempt` gains `client_attempt_id (unique), level, source, feedback_text_en, change_vs_last, level_change (JSON), difficult_words (JSON)`;
+`Passage` gains `level`. `init_db` adds the missing columns to an existing database.
