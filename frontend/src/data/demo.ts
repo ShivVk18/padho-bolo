@@ -24,8 +24,12 @@ export function demoPassage(language: ReadingLanguage = "hi"): Passage {
   return LOCAL_PASSAGES.find((p) => p.id === PASSAGE_ID[language])!;
 }
 
-/** Seconds the Read screen pretends to listen in demo mode. */
+/** Milliseconds the Read screen pretends to listen in demo mode (scripted highlighting runs over it). */
 export const DEMO_LISTEN_MS = 5000;
+/** Milliseconds the checking screen "works" in demo mode. */
+export const DEMO_CHECK_MS = 1800;
+/** Route id of the bundled demo result (contracts/routes.md). */
+export const DEMO_ATTEMPT_ID = "demo-1";
 
 /** A few realistic slips per language (word → status / what was heard). */
 const MARKS: Record<ReadingLanguage, Record<string, Omit<WordResult, "word">>> = {
@@ -118,4 +122,22 @@ export function demoProgress(includeToday: boolean, language: ReadingLanguage = 
     streak_days: all.length,
     best_cwpm: Math.max(...all),
   };
+}
+
+/**
+ * Scripted live highlighting for the demo: every word is "read" in turn over DEMO_LISTEN_MS
+ * (minus a short tail); the result's wrong/skipped words get the gentle live "wrong" mark.
+ */
+export function demoLiveScript(
+  language: ReadingLanguage = "hi",
+  durationMs = DEMO_LISTEN_MS,
+): { atMs: number; index: number; status: "correct" | "wrong" }[] {
+  const words = wordsFor(language);
+  const span = Math.max(0, durationMs - 600);
+  const step = words.length ? span / words.length : 0;
+  return words.map((w, i) => ({
+    atMs: Math.round(300 + i * step),
+    index: i,
+    status: w.status === "wrong" || w.status === "skipped" ? "wrong" : "correct",
+  }));
 }

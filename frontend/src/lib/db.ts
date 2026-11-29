@@ -1,7 +1,7 @@
 // Browser-fallback storage (IndexedDB via Dexie). Holds children and attempts
 // when the backend is unreachable — "इस फ़ोन पर सहेजा गया".
 import Dexie, { type EntityTable } from "dexie";
-import type { AssessResult, Child, Passage, ReadingLanguage } from "@contracts/types";
+import type { AssessResult, Child, Grade, Passage, ReadingLanguage, RecognisedWord } from "@contracts/types";
 import { LOCAL_PASSAGES } from "@/data/passages";
 
 export interface LocalAttempt {
@@ -12,6 +12,17 @@ export interface LocalAttempt {
   language: ReadingLanguage;
   started_at: string;
   result: Omit<AssessResult, "attempt_id">;
+  // v3 (offline sync, POST /api/attempts/import). Absent on older rows.
+  client_attempt_id?: string;
+  /** what Web Speech recognised (the server re-scores it deterministically) */
+  recognised?: RecognisedWord[];
+  passage_text?: string;
+  grade?: Grade;
+  duration_sec?: number;
+  /** 1 = waiting to be synced (only for children known to the server); 0 = synced / not syncable */
+  pending_sync?: 0 | 1;
+  server_attempt_id?: number | null;
+  sync_error?: string;
 }
 
 export class PadhoDB extends Dexie {
@@ -49,6 +60,12 @@ export class PadhoDB extends Dexie {
           });
         await tx.table("passages").bulkPut(LOCAL_PASSAGES);
       });
+    // v3: offline attempts carry what the server needs to import them later.
+    this.version(3).stores({
+      children: "++id",
+      passages: "id, grade, language",
+      attempts: "++id, child_id, started_at, language, pending_sync, client_attempt_id",
+    });
     this.on("populate", (tx) => {
       void tx.table("passages").bulkAdd(LOCAL_PASSAGES);
     });

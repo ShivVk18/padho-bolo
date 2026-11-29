@@ -11,8 +11,7 @@ import type {
 } from "@contracts/types";
 import { api, ApiClientError } from "./api";
 import { getDb } from "./db";
-import { feedbackEn, feedbackHi, weeklySummary } from "./feedback";
-import { score } from "./scoring";
+import { feedbackEn, weeklySummary } from "./feedback";
 import type { ListenResult } from "./webspeech";
 import { LOCAL_PASSAGES, pickLocalPassage } from "@/data/passages";
 import { DEMO_CHECK_MS, demoChild, demoPassage, demoProgress, demoResult } from "@/data/demo";
