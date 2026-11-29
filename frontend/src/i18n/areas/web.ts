@@ -3,7 +3,7 @@
 export const webHi = {
   web_nav_read: "कहानी पढ़ें",
   web_nav_all: "सभी बच्चे",
-  web_nav_about: "ऐप के बारे में",
+  web_nav_about: "पढ़ो बोलो के बारे में",
   web_sub_home: "Home",
   web_sub_read: "Read",
   web_sub_practice: "Practice",
@@ -108,7 +108,7 @@ export const webHi = {
 export const webEn: Record<keyof typeof webHi, string> = {
   web_nav_read: "Read a story",
   web_nav_all: "All children",
-  web_nav_about: "About the app",
+  web_nav_about: "About Padho Bolo",
   web_sub_home: "घर",
   web_sub_read: "कहानी",
   web_sub_practice: "अभ्यास",

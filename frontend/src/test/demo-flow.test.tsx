@@ -8,7 +8,7 @@ describe("demo mode", () => {
 
   it("runs with no backend: home → read with the bundled passage", async () => {
     const poll = vi.fn(() => () => {});
-    const { router } = renderApp("/", { poll });
+    const { router } = renderApp("/start", { poll });
     expect(await screen.findByText(/आज रिया की पढ़ाई तैयार है/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/home");
     expect(poll).not.toHaveBeenCalled();
@@ -23,7 +23,7 @@ describe("demo mode", () => {
 
 describe("first run (browser fallback)", () => {
   it("asks for consent first when the backend is unreachable", async () => {
-    const { router } = renderApp("/");
+    const { router } = renderApp("/start");
     expect(await screen.findByText("नमस्ते! मैं उल्लू दीदी हूँ।")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/welcome");
     expect(screen.getByTestId("connection-pill")).toHaveTextContent("ऑफ़लाइन मोड");

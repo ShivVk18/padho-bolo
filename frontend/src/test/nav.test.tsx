@@ -73,22 +73,36 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("route guards", () => {
-  it("/ → /welcome without consent", async () => {
+  it("/ is the landing page for everyone: no sidebar, top bar or bottom nav", async () => {
+    consent(7);
+    cacheChildren([riya]);
     const { router } = renderApp("/");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/reading coach/i);
+    expect(router.state.location.pathname).toBe("/");
+    for (const id of ["sidebar", "icon-rail", "top-bar", "bottom-nav"]) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it("/about redirects to the landing page", async () => {
+    const { router } = renderApp("/about");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("/start → /welcome without consent", async () => {
+    const { router } = renderApp("/start");
     await waitFor(() => expect(router.state.location.pathname).toBe("/welcome"));
     expect(screen.getByTestId("welcome")).toBeInTheDocument();
   });
 
-  it("/ → /setup with consent but no child", async () => {
+  it("/start → /setup with consent but no child", async () => {
     consent();
-    const { router } = renderApp("/");
+    const { router } = renderApp("/start");
     await waitFor(() => expect(router.state.location.pathname).toBe("/setup"));
   });
 
-  it("/ → /home with consent and a child (offline: cached server children)", async () => {
+  it("/start → /home with consent and a child (offline: cached server children)", async () => {
     consent(7);
     cacheChildren([riya]);
-    const { router } = renderApp("/");
+    const { router } = renderApp("/start");
     await waitFor(() => expect(router.state.location.pathname).toBe("/home"));
     // redirects use replace: nothing to go back to
     expect(router.state.historyAction).toBe("REPLACE");

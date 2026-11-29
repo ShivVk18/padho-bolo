@@ -71,7 +71,7 @@ function renderAt(path: string, s: AppState, element: ReactNode) {
             <Route path="/practice" element={<p>PRACTICE</p>} />
             <Route path="/read/:id" element={<p>READ</p>} />
             <Route path="/result/:id" element={<p>RESULT</p>} />
-            <Route path="/" element={<p>ROOT</p>} />
+            <Route path="/start" element={<p>ROOT</p>} />
           </Routes>
         </MemoryRouter>
       </AppContext.Provider>

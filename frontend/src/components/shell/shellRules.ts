@@ -21,7 +21,7 @@ export interface ShellConfig {
 
 const HOME_CRUMB = { key: "nav_home" as MessageKey, to: "/home" };
 
-const KNOWN = /^\/(welcome|setup|children|home|read\/[^/]+|checking\/[^/]+|result\/[^/]+|practice|dashboard|dashboard\/all|settings|about|progress|consent)?\/?$/;
+const KNOWN = /^\/(welcome|setup|children|home|read\/[^/]+|checking\/[^/]+|result\/[^/]+|practice|dashboard|dashboard\/all|settings|about|start|progress|consent)?\/?$/;
 
 /** Strip the router basename and any trailing slash. */
 export function normalisePath(pathname: string, basename = "/"): string {
@@ -48,7 +48,7 @@ export function shellFor(pathname: string, opts: { hasChildren: boolean }): Shel
     focus: false,
     crumbs: [HOME_CRUMB],
   };
-  if (p === "/" || p === "/about" || p === "/progress" || p === "/consent") {
+  if (p === "/" || p === "/start" || p === "/about" || p === "/progress" || p === "/consent") {
     return { ...base, topBar: false, back: false, bottomNav: false, nav: false, crumbs: [] };
   }
   // Phone: no top bar on home (the page has its own header). Tablet/desktop always show the top bar.

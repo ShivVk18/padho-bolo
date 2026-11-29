@@ -86,7 +86,7 @@ export default function Settings() {
       )}
 
       <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6">
-        <DeleteAllData onDeleted={() => navigate("/", { replace: true })} />
+        <DeleteAllData onDeleted={() => navigate("/start", { replace: true })} />
         <p className="text-sm text-muted">
           🔒 {t("privacyNote")} {mode === "browser" && `· 📱 ${t("savedOnPhone")}`}
         </p>
@@ -97,15 +97,15 @@ export default function Settings() {
           tone="periwinkle"
           onClick={() => {
             exitDemo();
-            navigate("/", { replace: true });
+            navigate("/start", { replace: true });
           }}
         >
           🎬 {t("exitDemo")}
         </Pill>
       )}
 
-      <Link to="/about" className="flex min-h-16 items-center justify-center font-heading text-lg text-muted underline">
-        ℹ️ {t("about")}
+      <Link to="/" data-testid="about-link" className="flex min-h-16 items-center justify-center font-heading text-lg text-muted underline">
+        ℹ️ {t("web_nav_about")}
       </Link>
       </div>
       <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-24 lg:col-span-5">

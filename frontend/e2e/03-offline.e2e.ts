@@ -34,7 +34,7 @@ test("server down → offline pill, cached child, bundled story, dashboard note"
 
 test("first run with no server at all still reaches home", async ({ page }) => {
   await killApi(page);
-  await page.goto("/");
+  await page.goto("/start");
   await expect(page).toHaveURL(/\/welcome$/);
   await page.getByRole("button", { name: /ठीक है, शुरू करें/ }).click();
   const setup = page.getByTestId("setup");

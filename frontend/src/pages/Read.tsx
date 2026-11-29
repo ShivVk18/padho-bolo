@@ -203,7 +203,7 @@ export default function Read() {
     setPhase("recording");
   };
 
-  if (children !== null && !child) return <Navigate to="/" replace />;
+  if (children !== null && !child) return <Navigate to="/start" replace />;
 
   const recording = phase === "recording";
   const note = lost && strategy === "upload" ? "live_lostNote" : strategy ? NOTE_KEY[strategy] : undefined;

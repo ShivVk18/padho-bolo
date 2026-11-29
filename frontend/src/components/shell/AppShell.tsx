@@ -96,8 +96,9 @@ export function AppShell() {
   const fallbackTitle = config.defaultTitle ? t(config.defaultTitle) : "";
   useEffect(() => {
     // Strip a running timer ("पढ़ाई · 0:12") so the tab title doesn't flicker every second.
-    document.title = documentTitle(metaTitle || fallbackTitle, t("appName"));
-  }, [metaTitle, fallbackTitle, t]);
+    document.title =
+      normalisePath(pathname) === "/" ? "पढ़ो बोलो — Padho Bolo" : documentTitle(metaTitle || fallbackTitle, t("appName"));
+  }, [metaTitle, fallbackTitle, t, pathname]);
 
   const phone = tier === "mobile";
   const showSideNav = !phone && config.nav;
@@ -105,7 +106,7 @@ export function AppShell() {
   const showBottomNav = phone && config.bottomNav;
   const narrow = NARROW.test(normalisePath(pathname)) || !isKnownPath(pathname);
 
-  const bare = pathname === "/about";
+  const bare = normalisePath(pathname) === "/"; // landing page: no sidebar / top bar / bottom nav
   return (
     <>
       <DemoWatcher />

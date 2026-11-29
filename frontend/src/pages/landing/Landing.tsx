@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import tokens from "@contracts/design-tokens.json";
 import { Blob, Doodle, FloatingBadge, Owl, WavyUnderline } from "@/components/decor";
 import { ChildReading, HeroMotherChild } from "@/assets/illustrations";
@@ -9,8 +9,11 @@ import { EASE, useScrolled } from "./motionUtils";
 import { motion, useReducedMotion } from "framer-motion";
 
 const GITHUB_URL = "https://github.com/ShivVk18/padho-bolo";
-const DEMO_URL = `${import.meta.env.BASE_URL}?demo=1`;
-const VIDEO_URL = `${GITHUB_URL}#demo-video`;
+/** "Try the demo" → smart entry into the app (consent → setup → home). */
+const DEMO_URL = `${import.meta.env.BASE_URL}start`;
+/** Set to a real video URL when one exists; until then "Watch" opens the scripted demo (no backend needed). */
+const VIDEO_LINK: string | null = null;
+const VIDEO_URL = VIDEO_LINK ?? `${import.meta.env.BASE_URL}home?demo=1`;
 
 const c = tokens.color;
 const headingFont = { fontFamily: tokens.font.heading };
@@ -139,6 +142,16 @@ const quotes = [
   { text: "Short daily readings at home could complement what we do in school.", en: "", who: "A primary school teacher" },
 ];
 
+/** Section 05 — what the app does (each one is built and tested). */
+const features: { title: string; hi: string; body: string; emoji: string; bg: string }[] = [
+  { title: "Live word highlighting", hi: "पढ़ते-पढ़ते शब्द चमकते हैं", body: "Words light up as the child reads, so everyone can follow along.", emoji: "✨", bg: c.sunshine },
+  { title: "Words-per-minute score", hi: "शब्द प्रति मिनट", body: "Correct words per minute from plain, tested code — never from an AI model.", emoji: "⚡", bg: c.periwinkle },
+  { title: "Word practice", hi: "कठिन शब्दों का अभ्यास", body: "Tricky words come back one at a time: listen, say it, get a big green tick.", emoji: "⭐", bg: c.pink },
+  { title: "Levels", hi: "लेवल 1 से 5", body: "Three green readings in a row move the child up; stories grow with them.", emoji: "🪜", bg: c.sunshine },
+  { title: "Reading health dashboard", hi: "पढ़ाई की सेहत", body: "A 0–100 health ring, trends against the class target, and two spoken next steps.", emoji: "📈", bg: c.periwinkle },
+  { title: "Works when the server is down", hi: "सर्वर न हो तब भी", body: "Falls back to the phone's own speech recognition and syncs the reading later.", emoji: "📱", bg: c.pink },
+];
+
 const navLinks = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#impact", label: "Impact" },
@@ -191,6 +204,7 @@ function Arrow() {
 /** Public landing page ("/about") for judges, NGOs and the live link. */
 export default function Landing() {
   const scrolled = useScrolled(40);
+  const [menuOpen, setMenuOpen] = useState(false);
   const reduce = useReducedMotion();
 
   return (
@@ -249,10 +263,42 @@ export default function Landing() {
               </li>
             ))}
           </ul>
-          <a href={DEMO_URL} className={`${primaryBtn} !min-h-[44px] shrink-0 !px-5 !text-sm sm:!min-h-[52px] sm:!px-7 sm:!text-base`}>
-            Try the demo
-          </a>
+          <div className="flex shrink-0 items-center gap-2">
+            <a href={DEMO_URL} className={`${primaryBtn} !min-h-[44px] shrink-0 !px-5 !text-sm sm:!min-h-[52px] sm:!px-7 sm:!text-base`}>
+              Try the demo
+            </a>
+            <button
+              type="button"
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#1E1B2E]/15 bg-white/80 md:hidden ${focusRing}`}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls="landing-menu"
+              onClick={() => setMenuOpen((o) => !o)}
+              data-testid="landing-menu-button"
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+              </svg>
+            </button>
+          </div>
         </nav>
+        {menuOpen && (
+          <div id="landing-menu" className="mx-4 mb-3 rounded-[24px] border border-[#1E1B2E]/10 bg-white p-2 shadow-[0_16px_40px_rgba(30,27,46,0.16)] md:hidden">
+            <ul className="flex flex-col">
+              {[...navLinks, { href: GITHUB_URL, label: "GitHub" }].map((l) => (
+                <li key={l.href}>
+                  <a
+                    href={l.href}
+                    onClick={() => setMenuOpen(false)}
+                    className={`flex min-h-12 items-center rounded-2xl px-4 text-base font-semibold text-[#1E1B2E] hover:bg-[#FBF6EF] ${focusRing}`}
+                  >
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </header>
 
       <main id="main">
@@ -542,6 +588,32 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* ---------- Features ---------- */}
+        <section id="features" aria-labelledby="features-title" className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+          <Reveal>
+            <Eyebrow n="05">What it does</Eyebrow>
+            <h2 id="features-title" className={`${h2Class} max-w-2xl`}>
+              Everything a parent needs, <WavyUnderline>said out loud</WavyUnderline>.
+            </h2>
+          </Reveal>
+          <Stagger className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((f) => (
+              <StaggerItem key={f.title}>
+                <div className={`${card} h-full`}>
+                  <span aria-hidden="true" className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl text-2xl" style={{ background: f.bg }}>
+                    {f.emoji}
+                  </span>
+                  <h3 className="text-xl font-bold">{f.title}</h3>
+                  <p className="mt-0.5 text-sm font-semibold text-[#6B6880]" lang="hi">
+                    {f.hi}
+                  </p>
+                  <p className="mt-2 text-[#4A4760]">{f.body}</p>
+                </div>
+              </StaggerItem>
+            ))}
+          </Stagger>
+        </section>
+
         {/* ---------- Privacy & tech (dark, zig-zag edges) ---------- */}
         <section id="privacy" aria-labelledby="privacy-title" className="relative">
           <ZigZagEdge color={c.ink} direction="up" />
@@ -549,7 +621,7 @@ export default function Landing() {
             <Blob color={c.periwinkle} variant={2} className="pointer-events-none absolute -right-24 -top-24 w-96 opacity-[0.12]" />
             <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
               <Reveal>
-                <Eyebrow n="05" dark>
+                <Eyebrow n="06" dark>
                   Privacy &amp; tech
                 </Eyebrow>
                 <h2 id="privacy-title" className={`${h2Class} max-w-2xl text-white`}>
@@ -585,7 +657,7 @@ export default function Landing() {
           <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 md:grid-cols-2">
             <div>
               <Reveal>
-                <Eyebrow n="06">What's next</Eyebrow>
+                <Eyebrow n="07">What's next</Eyebrow>
                 <h2 id="community-title" className={h2Class}>
                   Small wins the whole <WavyUnderline color={c.primary}>family</WavyUnderline> can hear
                 </h2>
@@ -618,7 +690,7 @@ export default function Landing() {
         <section aria-labelledby="quotes-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <Reveal className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <Eyebrow n="07">Voices</Eyebrow>
+              <Eyebrow n="08">Voices</Eyebrow>
               <h2 id="quotes-title" className={h2Class}>
                 What we hope to hear
               </h2>

@@ -21,7 +21,7 @@ export default function Welcome() {
     if (!demo) enterDemo();
   }, 800);
 
-  if (prefs.consent || demo) return <Navigate to="/" replace />;
+  if (prefs.consent || demo) return <Navigate to="/start" replace />;
 
   return (
     <div className="flex flex-1 flex-col gap-6 pt-2" data-testid="welcome">
@@ -58,7 +58,7 @@ export default function Welcome() {
           icon={<span aria-hidden="true">✓</span>}
           onClick={() => {
             updatePrefs({ consent: true });
-            navigate("/", { replace: true });
+            navigate("/start", { replace: true });
           }}
         >
           {t("consentAgree")}

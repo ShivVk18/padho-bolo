@@ -8,8 +8,10 @@ test.beforeAll(async ({ request }) => {
 });
 
 test("first run → read → result → dashboard → practice → settings", async ({ page }) => {
-  await test.step("consent on /welcome", async () => {
+  await test.step("landing page → 'Try the demo' → consent on /welcome", async () => {
     await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/reading coach/i);
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Try the demo" }).click();
     await expect(page).toHaveURL(/\/welcome$/);
     await page.getByRole("button", { name: /ठीक है, शुरू करें/ }).click();
   });

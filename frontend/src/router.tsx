@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
 import { AppShell } from "@/components/shell/AppShell";
-import { IndexRedirect, RequireApp } from "@/components/shell/Guards";
+import { IndexRedirect, LandingOrDemo, RequireApp } from "@/components/shell/Guards";
 import { LazyDashboard, LazyDashboardAll, LazyLanding } from "@/components/shell/LazyScreens";
 import { ReadNext, ResultLegacy } from "@/components/shell/Legacy";
 import { RouteError } from "@/components/shell/RouteError";
@@ -34,7 +34,10 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     errorElement,
     children: [
-      { index: true, element: <IndexRedirect />, errorElement },
+      // `/` is the landing page for everyone (own marketing layout: the AppShell renders it bare).
+      { index: true, element: <LandingOrDemo landing={<LazyLanding />} />, errorElement },
+      // `/start`: smart entry into the app — no consent → /welcome; no child → /setup; else /home.
+      { path: "start", element: <IndexRedirect />, errorElement },
       screen("welcome", <Welcome />, { guard: false }),
       screen("setup", <Setup />, { needChild: false }),
       screen("children", <Children />, { needChild: false }),
@@ -46,7 +49,7 @@ export const routes: RouteObject[] = [
       screen("dashboard", <LazyDashboard />),
       screen("dashboard/all", <LazyDashboardAll />, { needChild: false }),
       screen("settings", <Settings />, { needChild: false }),
-      screen("about", <LazyLanding />, { guard: false }),
+      { path: "about", element: <Navigate to="/" replace />, errorElement }, // old links keep working
       // legacy v2 paths (no ids) — bridges, so older links / pages never dead-end
       screen("read", <ReadNext />),
       screen("checking", <Checking />),

@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@testing-library/react";
 import Landing from "./Landing";
 
@@ -14,11 +15,28 @@ describe("Landing page", () => {
     }
   });
 
-  test("demo CTA points at ?demo=1 relative to the Vite base", () => {
+  test("'Try the demo' enters the app at /start; 'Watch' opens the scripted demo", () => {
     render(<Landing />);
     const nav = screen.getByRole("navigation", { name: "Main" });
     const cta = within(nav).getByRole("link", { name: "Try the demo" });
-    expect(cta).toHaveAttribute("href", `${import.meta.env.BASE_URL}?demo=1`);
+    expect(cta).toHaveAttribute("href", `${import.meta.env.BASE_URL}start`);
+    for (const a of screen.getAllByRole("link", { name: /try the demo/i })) {
+      expect(a).toHaveAttribute("href", `${import.meta.env.BASE_URL}start`);
+    }
+    expect(screen.getByRole("link", { name: /watch 2-min video/i })).toHaveAttribute("href", `${import.meta.env.BASE_URL}home?demo=1`);
+  });
+
+  test("features section and a mobile menu with the section links", async () => {
+    render(<Landing />);
+    expect(screen.getByRole("heading", { level: 2, name: /said out loud/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(
+      expect.arrayContaining(["Live word highlighting", "Levels", "Reading health dashboard"]),
+    );
+    await userEvent.click(screen.getByTestId("landing-menu-button"));
+    const menu = document.getElementById("landing-menu")!;
+    for (const name of ["How it works", "Impact", "Privacy", "GitHub"]) {
+      expect(within(menu).getByRole("link", { name })).toBeInTheDocument();
+    }
   });
 
   test("cites sources and labels quotes as illustrative", () => {

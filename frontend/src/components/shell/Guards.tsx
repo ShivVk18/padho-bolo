@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { isDemoUrl } from "@/lib/mode";
 import { Owl } from "@/components/decor";
 import { useI18n } from "@/i18n";
 import { useApp } from "@/state/context";
@@ -14,7 +15,7 @@ export function Splash() {
   );
 }
 
-/** `/`: no consent → /welcome; no child → /setup; else /home (always replace). */
+/** `/start`: no consent → /welcome; no child → /setup; else /home (always replace). */
 export function IndexRedirect() {
   const { mode, prefs, demo, children, child } = useApp();
   if (mode === "checking") return <Splash />;
@@ -33,4 +34,11 @@ export function RequireApp({ children: content, needChild = true }: { children: 
   if (children === null) return <Splash />;
   if (!child) return <Navigate to="/setup" replace />;
   return <>{content}</>;
+}
+
+/** `/`: the landing page — except old demo links (`/?demo=1`), which go straight into the app demo. */
+export function LandingOrDemo({ landing }: { landing: ReactNode }) {
+  const { search } = useLocation();
+  if (isDemoUrl(search)) return <Navigate to={`/home${search}`} replace />;
+  return <>{landing}</>;
 }

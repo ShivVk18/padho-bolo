@@ -81,9 +81,12 @@ both the Python and TypeScript implementations must pass, and the design tokens.
 
 ### Route map
 
+**The landing page lives at `/`; the app starts at `/start`.**
+
 | path | screen |
 | --- | --- |
-| `/` | redirect: no consent → `/welcome`; no child → `/setup`; else `/home` |
+| `/` | landing page (own marketing layout — no app sidebar, top bar or bottom nav). Old demo links `/?demo=1` go to `/home?demo=1` |
+| `/start` | smart entry into the app: no consent → `/welcome`; no child → `/setup`; else `/home` (all "Try the demo" buttons) |
 | `/welcome` | first-run consent (spoken) |
 | `/setup` · `/children` | add a child (name, class, avatar, reading language) · switch / add / remove children |
 | `/home` | big "आज की कहानी पढ़ें" button, level path, today's suggestion |
@@ -93,9 +96,13 @@ both the Python and TypeScript implementations must pass, and the design tokens.
 | `/practice` | practise tricky words, one card at a time |
 | `/dashboard` · `/dashboard/all` | selected child's dashboard · all-children overview (tutors / volunteers) |
 | `/settings` | reading + app language, speech rate, server status, delete all data (spoken double confirm) |
-| `/about` | landing page · `*` → friendly 404 with a big "घर जाएँ" |
+| `/about` | redirects to `/` (old links keep working) · `*` → friendly 404 with a big "घर जाएँ" |
 
-Bottom nav: घर · अभ्यास · प्रगति · सेटिंग. The top bar has a 64 px back button that never leaves the app.
+Layout is responsive (one component tree): phones (< 768px) get the top bar + bottom tabs घर · अभ्यास · प्रगति · सेटिंग;
+tablets (768–1023px) an 80px icon rail; desktops (≥ 1024px) a 264px sidebar + 72px top bar (breadcrumb, child switcher,
+connection pill, "पेज सुनें", हिं/EN, keyboard help: `R` replays the page, `?` lists shortcuts), content capped at 1200px.
+Reading is "focus mode" (the sidebar collapses to the rail). The back button never leaves the app; the sidebar's
+"About Padho Bolo" (and Settings on phones) opens the landing page.
 
 ## Dashboard and the reading-health score
 
@@ -164,7 +171,7 @@ Optional LLM: install [Ollama](https://ollama.com) and run `ollama pull qwen2.5:
 
 ## Demo mode
 
-Open **`http://localhost:5173/?demo=1`** (or `:8080/?demo=1` with Docker). Demo mode uses bundled sample data — no backend, no microphone — so judges can click through the whole flow on any device. The landing page for judges and NGOs is at **`/about`**.
+Open **`http://localhost:5173/?demo=1`** (or `:8080/?demo=1` with Docker). Demo mode uses bundled sample data — no backend, no microphone — so judges can click through the whole flow on any device. The landing page for judges and NGOs is at **`/`**; its "Try the demo" button enters the app at `/start`.
 
 ## Configuration
 

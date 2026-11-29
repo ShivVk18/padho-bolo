@@ -145,7 +145,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
           <span className={rail ? "sr-only" : "truncate"}>{t(CONN_KEY[connection])}</span>
         </p>
         {!rail && (
-          <Link to="/about" className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm text-muted hover:bg-soft">
+          <Link to="/" data-testid="about-link" className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm text-muted hover:bg-soft">
             <span aria-hidden="true">ℹ️</span> {t("web_nav_about")}
           </Link>
         )}
