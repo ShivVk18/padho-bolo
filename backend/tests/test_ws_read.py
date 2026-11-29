@@ -438,10 +438,13 @@ def test_ids_from_query_string(wsc):
 def test_asr_loading_and_error(wsc, monkeypatch):
     client, child, passage = wsc
     monkeypatch.setattr(settings, "ASR_MOCK", False)
+    kicked = []
+    monkeypatch.setattr(asr, "start_background_load", lambda: kicked.append(1))  # never load a real model
     asr._reset_for_tests(model=None, status_value="loading")
     with client.websocket_connect(url(child, passage)) as ws:
         ws.send_json(start_msg(child, passage))
         expect_error(ws, "asr_loading", 1013)
+    assert kicked == [1]  # lazy mode (ASR_PRELOAD=False) starts loading on first use
     asr._reset_for_tests(model=None, status_value="error")
     with client.websocket_connect(url(child, passage)) as ws:
         ws.send_json(start_msg(child, passage))
