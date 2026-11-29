@@ -1,66 +1,91 @@
-import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import type { Progress } from "@contracts/types";
+import type { AssessResult } from "@contracts/types";
 import tokens from "@contracts/design-tokens.json";
 import { Doodle, FloatingBadge, Owl } from "@/components/decor";
 import { Confetti } from "@/components/Confetti";
-import { Layout } from "@/components/Layout";
+import { LevelUpCelebration } from "@/components/learn/LevelUpCelebration";
+import { ErrorState, QueryState, ScreenSkeleton } from "@/components/shell/QueryState";
+import { useScreenMeta } from "@/components/shell/screenMeta";
 import { NoVoiceNote, OwlSays, Pill, SpeakerButton } from "@/components/ui";
 import { Legend, WordMarks } from "@/components/WordMarks";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
 import { feedbackEn } from "@/lib/feedback";
+import { useAttempt, useProgress } from "@/lib/queries";
 import { useApp } from "@/state/context";
 
 export default function Result() {
+  const { attemptId } = useParams<{ attemptId: string }>();
+  const query = useAttempt(attemptId);
+  return (
+    <QueryState query={query} skeleton={<ResultLoading />}>
+      {(result) => <ResultView result={result} attemptId={attemptId ?? String(result.attempt_id)} />}
+    </QueryState>
+  );
+}
+
+function ResultLoading() {
+  const { t } = useI18n();
+  useScreenMeta({ title: t("nav_title_result"), speak: t("nav_result_speak_loading") });
+  return <ScreenSkeleton />;
+}
+
+function ResultView({ result, attemptId }: { result: AssessResult; attemptId: string }) {
   const { t, lang } = useI18n();
-  const { result, child, backend } = useApp();
+  const { child: selected, children, backend } = useApp();
   const navigate = useNavigate();
   const reduce = useReducedMotion();
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const child = children?.find((k) => k.id === result.child_id) ?? selected;
+  const progressQ = useProgress(child);
+  const progress = progressQ.data;
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<unknown>(null);
 
-  useEffect(() => {
-    if (!child || !result) return;
-    let alive = true;
-    backend
-      .progress(child)
-      .then((p) => alive && setProgress(p))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [child, result, backend]);
-
-  const empty = !!result && result.correct === 0;
-  const feedback =
-    !result || !child
-      ? ""
-      : empty
-        ? t("tryAgainSpeak")
-        : lang === "hi"
-          ? result.feedback_text_hi
-          : (result.feedback_text_en ??
-            feedbackEn({ name: child.name, result, changeVsLast: result.change_vs_last, readingLanguage: result.language }));
+  const empty = result.correct === 0;
+  const feedback = empty
+    ? t("tryAgainSpeak")
+    : lang === "hi"
+      ? result.feedback_text_hi
+      : (result.feedback_text_en ??
+        feedbackEn({ name: child?.name ?? "", result, changeVsLast: result.change_vs_last, readingLanguage: result.language }));
   useSpeakOnEnter(feedback);
+  useScreenMeta({ title: t("nav_title_result"), speak: feedback });
 
-  if (!result || !child) return <Navigate to="/" replace />;
+  /** "Next story" and "try again" replace the result, so back goes home — never to a finished Read. */
+  const openStory = async (sameStory: boolean) => {
+    if (starting) return;
+    setStartError(null);
+    if (sameStory && result.passage_id) {
+      navigate(`/read/${result.passage_id}`, { replace: true });
+      return;
+    }
+    if (!child) return;
+    setStarting(true);
+    try {
+      const p = await backend.nextPassage(child);
+      navigate(`/read/${p.id}`, { replace: true });
+    } catch (e) {
+      setStartError(e);
+      setStarting(false);
+    }
+  };
 
   if (empty) {
     return (
-      <Layout>
-        <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center" data-testid="result-empty">
-          <Owl mood="idle" size={170} />
-          <h1 className="font-heading text-3xl font-bold">{t("tryAgainTitle")}</h1>
-          <p className="font-heading text-xl text-muted">{t("tryAgainBody")}</p>
-          <div className="flex w-full items-center gap-3">
-            <SpeakerButton text={feedback} />
-            <Pill className="flex-1" onClick={() => navigate("/read", { state: { keep: true } })}>
-              {t("tryAgainTitle")}
-            </Pill>
-          </div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center" data-testid="result-empty">
+        <Owl mood="idle" size={170} />
+        <h1 className="font-heading text-3xl font-bold">{t("tryAgainTitle")}</h1>
+        <p className="font-heading text-xl text-muted">{t("tryAgainBody")}</p>
+        {startError !== null && <ErrorState compact error={startError} onRetry={() => void openStory(true)} />}
+        <div className="flex w-full items-center gap-3">
+          <SpeakerButton text={feedback} />
+          <Pill className="flex-1" disabled={starting} onClick={() => void openStory(true)}>
+            {t("tryAgainTitle")}
+          </Pill>
         </div>
-      </Layout>
+      </div>
     );
   }
 
@@ -70,11 +95,14 @@ export default function Result() {
   const streak = progress?.streak_days ?? 0;
   const bandBg = tokens.band[result.band];
   const bandStrong = tokens.bandStrong[result.band];
+  const levelUp = result.level_change?.direction === "up" ? result.level_change : null;
 
   return (
-    <Layout>
+    <>
       {improved && <Confetti />}
-      <div className="flex flex-1 flex-col gap-5">
+      {levelUp && <LevelUpCelebration childName={child?.name ?? ""} level={levelUp.to} attemptId={attemptId} />}
+      <div className="flex flex-1 flex-col gap-5" data-testid="result">
+        <h1 className="sr-only">{t("nav_title_result")}</h1>
         <div className="relative mx-auto mt-2 flex h-[260px] w-full max-w-[340px] items-center justify-center">
           <motion.div
             initial={reduce ? false : { scale: 0.7, opacity: 0 }}
@@ -122,21 +150,31 @@ export default function Result() {
           <Legend />
         </section>
 
+        {startError !== null && <ErrorState compact error={startError} onRetry={() => void openStory(false)} />}
         <div className="flex flex-col gap-3">
           <ListenAgain text={feedback} />
           <Pill
             className="w-full"
+            disabled={starting || !child}
             icon={<span aria-hidden="true">📖</span>}
-            onClick={() => navigate("/read")}
+            onClick={() => void openStory(false)}
           >
             {t("nextStory")}
           </Pill>
-          <Link to="/progress" className="flex min-h-16 items-center justify-center font-heading text-lg text-muted underline">
+          {result.difficult_words.length > 0 && (
+            <Link
+              to="/practice"
+              className="flex min-h-16 items-center justify-center gap-2 rounded-full bg-card px-6 font-heading text-xl font-semibold shadow-card"
+            >
+              <span aria-hidden="true">⭐</span> {t("nav_result_practice")}
+            </Link>
+          )}
+          <Link to="/dashboard" className="flex min-h-16 items-center justify-center font-heading text-lg text-muted underline">
             📈 {t("progress")}
           </Link>
         </div>
       </div>
-    </Layout>
+    </>
   );
 }
 

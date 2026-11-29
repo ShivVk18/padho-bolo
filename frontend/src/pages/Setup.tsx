@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Grade, ReadingLanguage } from "@contracts/types";
 import { Avatar } from "@/components/avatars/Avatar";
 import { AVATAR_IDS } from "@/components/avatars/ids";
-import { Layout } from "@/components/Layout";
+import { useScreenMeta } from "@/components/shell/screenMeta";
 import { ReadingLangCards } from "@/components/ReadingLang";
 import { NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
 import { Owl } from "@/components/decor";
@@ -47,6 +47,7 @@ export default function Setup() {
 
   const spoken = t(STEP_SPEECH[step]);
   useSpeakOnEnter(spoken);
+  useScreenMeta({ title: t("nav_title_setup"), speak: spoken });
 
   const finish = async (avatar: string) => {
     if (!grade || saving) return;
@@ -54,7 +55,7 @@ export default function Setup() {
     setError(false);
     try {
       await addChild({ name: name.trim(), grade, avatar, reading_language: readingLang ?? "hi" });
-      navigate("/", { replace: true });
+      navigate("/home", { replace: true });
     } catch {
       setError(true);
       setSaving(false);
@@ -62,8 +63,7 @@ export default function Setup() {
   };
 
   return (
-    <Layout hideSettings>
-      <div className="flex flex-1 flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-5" data-testid="setup">
         <div className="flex items-center gap-2" aria-hidden="true">
           {STEP_Q.map((_, i) => (
             <span key={i} className={`h-3 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-soft"}`} />
@@ -176,7 +176,6 @@ export default function Setup() {
             <span aria-hidden="true">←</span> {t("back")}
           </button>
         )}
-      </div>
-    </Layout>
+    </div>
   );
 }
