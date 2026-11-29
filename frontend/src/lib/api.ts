@@ -2,11 +2,18 @@
 import type {
   ApiError,
   AssessResult,
+  AttemptDetail,
+  AttemptImport,
   Child,
   ChildCreate,
   ChildUpdate,
+  DashboardData,
   Health,
+  LevelInfo,
+  Overview,
   Passage,
+  PracticeList,
+  PracticeResult,
   Progress,
   ReadingLanguage,
 } from "@contracts/types";
@@ -120,6 +127,16 @@ function extFor(mime: string): string {
   return "webm";
 }
 
+function langQ(language?: ReadingLanguage, first = true): string {
+  return language ? `${first ? "?" : "&"}language=${language}` : "";
+}
+
+/** ws(s) URL for a path under the API base (contracts/ws-protocol.md "URL"). */
+export function wsUrl(path: string, base: string = API_BASE, loc: Pick<Location, "protocol" | "host"> = window.location): string {
+  if (/^https?:\/\//.test(base)) return base.replace(/^http/, "ws") + path;
+  return `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}${base}${path}`;
+}
+
 export const api = {
   health: (signal?: AbortSignal) => request<Health>("/health", { timeoutMs: 4000, signal }),
   listChildren: () => request<Child[]>("/children"),
@@ -130,11 +147,36 @@ export const api = {
     request<Passage>(`/passages/next?child_id=${childId}${language ? `&language=${language}` : ""}`),
   progress: (childId: number, language?: ReadingLanguage) =>
     request<Progress>(`/children/${childId}/progress${language ? `?language=${language}` : ""}`),
-  assess: (audio: Blob, childId: number, passageId: number) => {
+  getChild: (id: number) => request<Child>(`/children/${id}`),
+  getPassage: (id: number) => request<Passage>(`/passages/${id}`),
+  getAttempt: (id: number) => request<AttemptDetail>(`/attempts/${id}`),
+  importAttempt: (body: AttemptImport) => request<AssessResult>("/attempts/import", { method: "POST", json: body }),
+  practiceWords: (childId: number, language?: ReadingLanguage) =>
+    request<PracticeList>(`/children/${childId}/practice${langQ(language)}`),
+  practice: (audio: Blob, childId: number, word: string, language?: ReadingLanguage) => {
+    const form = new FormData();
+    form.append("audio", audio, `word.${extFor(audio.type)}`);
+    form.append("child_id", String(childId));
+    form.append("word", word);
+    if (language) form.append("language", language);
+    return request<PracticeResult>("/practice", { method: "POST", body: form, timeoutMs: 60000 });
+  },
+  level: (childId: number, language?: ReadingLanguage) => request<LevelInfo>(`/children/${childId}/level${langQ(language)}`),
+  dashboard: (childId: number, language?: ReadingLanguage) =>
+    request<DashboardData>(`/children/${childId}/dashboard${langQ(language)}`),
+  overview: () => request<Overview>("/dashboard/overview"),
+  assess: (
+    audio: Blob,
+    childId: number,
+    passageId: number,
+    opts: { clientAttemptId?: string; liveSessionId?: string } = {},
+  ) => {
     const form = new FormData();
     form.append("audio", audio, `reading.${extFor(audio.type)}`);
     form.append("child_id", String(childId));
     form.append("passage_id", String(passageId));
+    if (opts.clientAttemptId) form.append("client_attempt_id", opts.clientAttemptId);
+    if (opts.liveSessionId) form.append("live_session_id", opts.liveSessionId);
     // Transcription on CPU can take a while.
     return request<AssessResult>("/assess", { method: "POST", body: form, timeoutMs: 120000 });
   },

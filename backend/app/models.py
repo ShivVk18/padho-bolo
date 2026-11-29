@@ -33,7 +33,8 @@ class Passage(SQLModel, table=True):
     grade: int = Field(index=True)
     language: str = Field(default="hi", index=True)  # "hi" | "en"
     text: str
-    source: str = "seed"  # "seed" | "generated"
+    source: str = "seed"  # "seed" | "generated" | "imported"
+    level: int = Field(default=1, index=True)  # v3: difficulty 1..5 within the grade
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime)
 
 
@@ -55,6 +56,14 @@ class Attempt(SQLModel, table=True):
     band: str = "red"
     feedback_text: str = ""
     feedback_source: str = "template"  # "llm" | "template"
+    # v3
+    feedback_text_en: str = ""
+    client_attempt_id: Optional[str] = Field(default=None, index=True)  # idempotency key (upload / WS / offline import)
+    source: str = "upload"  # "upload" | "live" | "imported"
+    level: int = 1  # child's level (in this language) when reading
+    change_vs_last: Optional[int] = None
+    difficult_words: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    level_change: Optional[dict[str, Any]] = Field(default=None, sa_column=Column(JSON, nullable=True))
 
 
 class WordStat(SQLModel, table=True):
@@ -65,3 +74,24 @@ class WordStat(SQLModel, table=True):
     check_count: int = 0
     skipped_count: int = 0
     last_seen: datetime = Field(default_factory=utcnow, sa_type=DateTime)
+
+
+class ChildLevel(SQLModel, table=True):
+    """v3: reading level (1..5) per child per reading language."""
+    child_id: int = Field(foreign_key="child.id", primary_key=True)
+    language: str = Field(default="hi", primary_key=True)
+    level: int = 1
+    updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime)
+
+
+class PracticeStat(SQLModel, table=True):
+    """v3: per-word practice progress. Mastered = 3 correct practice attempts in a row."""
+    child_id: int = Field(foreign_key="child.id", primary_key=True)
+    language: str = Field(default="hi", primary_key=True)
+    word: str = Field(primary_key=True)
+    attempts: int = 0
+    correct_count: int = 0
+    correct_streak: int = 0
+    last_heard: str = ""
+    last_practiced: datetime = Field(default_factory=utcnow, sa_type=DateTime)
+    mastered_at: Optional[datetime] = Field(default=None, sa_type=DateTime)

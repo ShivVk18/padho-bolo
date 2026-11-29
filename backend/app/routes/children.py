@@ -25,6 +25,11 @@ def list_children(session: Session = Depends(db.get_session)) -> list[dict]:
     return [child_out(c) for c in sorted(db.list_children(session), key=lambda c: c.id)]
 
 
+@router.get("/children/{child_id}", response_model=ChildOut)
+def get_child(child_id: int, session: Session = Depends(db.get_session)) -> dict:
+    return child_out(require_child(session, child_id))
+
+
 @router.patch("/children/{child_id}", response_model=ChildOut)
 def update_child(child_id: int, body: ChildUpdate, session: Session = Depends(db.get_session)) -> dict:
     """Change name / grade / avatar / reading_language (e.g. switch the child to reading English)."""

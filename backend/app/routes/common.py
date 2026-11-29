@@ -29,7 +29,7 @@ def child_out(child) -> dict:
 
 def passage_out(p) -> dict:
     return {"id": p.id, "grade": int(p.grade), "language": getattr(p, "language", None) or "hi",
-            "text": p.text, "source": p.source}
+            "text": p.text, "source": p.source, "level": int(getattr(p, "level", None) or 1)}
 
 
 def require_child(session, child_id: int):

@@ -11,7 +11,7 @@ from typing import Optional
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-VERSION = "0.1.0"
+VERSION = "0.3.0"
 
 
 class Settings(BaseSettings):
@@ -30,6 +30,19 @@ class Settings(BaseSettings):
     WHISPER_COMPUTE: str = "int8"
     WHISPER_DOWNLOAD_ROOT: Optional[str] = None  # optional model cache dir
     ASR_PRELOAD: bool = True  # load Whisper in the background at startup (tests set False)
+    # ASR_MOCK=1 (CI / E2E only): no model is loaded; transcripts are scripted from the
+    # expected text (see app.asr.mock_words). Never enable in production.
+    ASR_MOCK: bool = False
+
+    # --- Real-time reading (WS /api/ws/read; contracts/ws-protocol.md) --------------
+    LIVE_ENABLED: bool = True
+    LIVE_WHISPER_MODEL: str = "base"  # fast model for live highlighting only (never scores)
+    LIVE_INTERVAL_SEC: float = 1.5
+    LIVE_WINDOW_SEC: float = 6.0
+    MAX_LIVE_SESSIONS: int = 3
+    WS_IDLE_TIMEOUT_SEC: float = 30.0
+    WS_START_TIMEOUT_SEC: float = 10.0
+    SILENCE_STOP_SEC: float = 4.0
 
     # --- Optional local LLM (Ollama) ------------------------------------------
     OLLAMA_URL: str = "http://localhost:11434"

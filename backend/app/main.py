@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import asr, db
 from app.config import settings
-from app.routes import assess, children, health, passages, progress
+from app.routes import assess, attempts, children, dashboard, health, level, passages, practice, progress, ws
 from app.routes.errors import install_error_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -24,8 +24,8 @@ async def lifespan(_: FastAPI):
     db.init_db()  # create tables + seed passages if empty
     if settings.ASR_PRELOAD:
         asr.start_background_load()  # /api/health reports "loading" until ready
-    log.info("Padho Bolo backend %s started (whisper=%s, llm=%s/%s)", settings.VERSION,
-             settings.WHISPER_MODEL, "on" if settings.LLM_ENABLED else "off", settings.OLLAMA_MODEL)
+    log.info("Padho Bolo backend %s started (whisper=%s, live=%s, mock=%s, llm=%s/%s)", settings.VERSION,
+             settings.WHISPER_MODEL, settings.LIVE_WHISPER_MODEL, settings.ASR_MOCK, "on" if settings.LLM_ENABLED else "off", settings.OLLAMA_MODEL)
     yield
 
 
@@ -41,7 +41,7 @@ app.add_middleware(
 )
 install_error_handlers(app)
 
-for _module in (health, children, passages, assess, progress):
+for _module in (health, children, passages, assess, attempts, progress, practice, level, dashboard, ws):
     app.include_router(_module.router, prefix="/api")
 
 

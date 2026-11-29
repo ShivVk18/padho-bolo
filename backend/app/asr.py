@@ -27,7 +27,63 @@ class AsrNotReady(Exception):
 
 
 def status() -> Status:
+    if settings.ASR_MOCK:
+        return "ready"
     return _status
+
+
+# Live (fast) model status for /api/health. Agent 2 (app.live) owns loading the live model
+# and updates this via set_live_status(); "disabled" when LIVE_ENABLED is false.
+_live_status: str = "loading"
+
+
+def live_status() -> str:
+    if not settings.LIVE_ENABLED:
+        return "disabled"
+    if settings.ASR_MOCK:
+        return "ready"
+    return _live_status
+
+
+def set_live_status(value: str) -> None:
+    global _live_status
+    _live_status = value
+
+
+# ---------------------------------------------------------------------------
+# ASR_MOCK (CI / E2E only) — contracts/api.md "ASR mock"
+# ---------------------------------------------------------------------------
+
+MOCK_WORD_GAP_SEC = 0.4
+MOCK_LIVE_WORDS_PER_SEC = 2.5
+_MOCK_WRONG = {"hi": "कमल", "en": "apple"}
+
+
+def mock_words(expected_text: str | None, duration_sec: float, mode: str = "final",
+               language: str = "hi") -> list[dict]:
+    """Scripted 'recognition' of ``expected_text`` (never used with real Whisper).
+
+    final: every token, 0.4 s apart from 0.3 s; index % 6 == 4 replaced by a wrong word.
+    live:  first ceil(duration_sec * 2.5) tokens of the final sequence.
+    word:  the expected text exactly (practice is always correct in the mock).
+    """
+    import math
+
+    from app.scoring import tokenise
+
+    tokens = tokenise(expected_text or "")
+    if mode == "word":
+        tokens = tokens[:1] if tokens else []
+        return [{"word": t, "start": 0.2, "end": 0.8, "prob": 0.99} for t in tokens]
+    wrong = _MOCK_WRONG.get(language, _MOCK_WRONG["hi"])
+    out: list[dict] = []
+    for i, t in enumerate(tokens):
+        start = round(0.3 + i * MOCK_WORD_GAP_SEC, 3)
+        out.append({"word": wrong if i % 6 == 4 else t, "start": start,
+                    "end": round(start + MOCK_WORD_GAP_SEC * 0.8, 3), "prob": 0.95})
+    if mode == "live":
+        out = out[: max(0, math.ceil(duration_sec * MOCK_LIVE_WORDS_PER_SEC))]
+    return out
 
 
 def last_error() -> str | None:
@@ -68,6 +124,9 @@ def get_model() -> Any:
 
 def start_background_load() -> None:
     global _thread
+    if settings.ASR_MOCK:
+        log.warning("ASR_MOCK is ON: transcripts are scripted (CI/E2E only)")
+        return
     if _model is not None or (_thread is not None and _thread.is_alive()):
         return
 
@@ -84,13 +143,19 @@ def start_background_load() -> None:
 SUPPORTED_LANGUAGES = ("hi", "en")
 
 
-def transcribe(wav_path: str, language: str = "hi") -> list[dict]:
+def transcribe(wav_path: str, language: str = "hi", expected_text: str | None = None,
+               mode: str = "final") -> list[dict]:
     """Transcribe a 16 kHz mono WAV in the passage's language ("hi" | "en").
 
     Blocking — call via asyncio.to_thread / run_in_threadpool.
 
+    ``expected_text`` / ``mode`` are used ONLY by ASR_MOCK; they are never given to Whisper.
     Returns [{"word", "start", "end", "prob"}] in time order, words stripped.
     """
+    if settings.ASR_MOCK:
+        from app.audio import wav_duration_sec
+
+        return mock_words(expected_text, wav_duration_sec(wav_path), mode, language)
     if _model is None:
         if _status == "error":
             raise AsrNotReady("Whisper failed to load")

@@ -9,6 +9,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 # code -> (status, message_hi, message_en)
 MESSAGES: dict[str, tuple[int, str, str]] = {
     "child_not_found": (404, "यह बच्चा नहीं मिला।", "Child not found."),
+    "attempt_not_found": (404, "यह नतीजा नहीं मिला।", "Attempt not found."),
+    "word_invalid": (422, "यह शब्द सही नहीं है।", "Invalid practice word."),
+    "BUSY": (503, "अभी बहुत बच्चे पढ़ रहे हैं। थोड़ी देर में फिर कोशिश कीजिए।", "Too many readers right now. Please try again shortly."),
     "passage_not_found": (404, "यह कहानी नहीं मिली।", "Passage not found."),
     "audio_too_large": (400, "रिकॉर्डिंग बहुत बड़ी है। थोड़ी छोटी रिकॉर्डिंग कीजिए।", "Audio file is too large."),
     "audio_too_long": (400, "रिकॉर्डिंग बहुत लंबी है। थोड़ी छोटी रिकॉर्डिंग कीजिए।", "Audio is too long."),

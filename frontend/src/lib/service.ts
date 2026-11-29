@@ -14,7 +14,7 @@ import { getDb } from "./db";
 import { feedbackEn, feedbackHi, weeklySummary } from "./feedback";
 import { score } from "./scoring";
 import type { ListenResult } from "./webspeech";
-import { pickLocalPassage } from "@/data/passages";
+import { LOCAL_PASSAGES, pickLocalPassage } from "@/data/passages";
 import { demoChild, demoPassage, demoProgress, demoResult } from "@/data/demo";
 
 /** The language the child reads (children created before v2 default to Hindi). */
@@ -41,6 +41,10 @@ export interface Backend {
   updateChild(id: number, patch: ChildUpdate): Promise<Child>;
   deleteChild(id: number): Promise<void>;
   nextPassage(child: Child): Promise<Passage>;
+  /** v3: passage by id (for /read/:passageId). */
+  getPassage(id: number | string): Promise<Passage>;
+  /** v3: attempt by route id ("123" | "local-7" | "demo-1") for /result/:attemptId. */
+  getAttempt(attemptId: string): Promise<AssessResult & { passage_text?: string }>;
   assess(input: AssessInput): Promise<AssessResult>;
   progress(child: Child): Promise<Progress>;
 }
@@ -57,6 +61,11 @@ export const serverBackend: Backend = {
     const p = await api.nextPassage(child.id, readingLangOf(child));
     return { ...p, language: p.language ?? readingLangOf(child) };
   },
+  getPassage: async (id) => {
+    const p = await api.getPassage(Number(id));
+    return { ...p, level: p.level ?? 1 };
+  },
+  getAttempt: async (attemptId) => api.getAttempt(Number(attemptId)),
   assess: async ({ child, passage, audio }) => {
     if (!audio) throw new Error("audio_missing");
     const r = await api.assess(audio, child.id, passage.id);
@@ -132,6 +141,18 @@ export const localBackend: Backend = {
     const last = mine.filter((a) => (a.language ?? "hi") === language).pop();
     return pickLocalPassage(child.grade, last?.passage_id ?? null, Math.random, language);
   },
+  getPassage: async (id) => {
+    const p = LOCAL_PASSAGES.find((x) => String(x.id) === String(id));
+    if (!p) throw new Error("passage_not_found");
+    return p;
+  },
+  getAttempt: async (attemptId) => {
+    const n = Number(String(attemptId).replace(/^local-/, ""));
+    const a = await getDb().attempts.get(n);
+    if (!a) throw new Error("attempt_not_found");
+    const p = LOCAL_PASSAGES.find((x) => x.id === a.passage_id);
+    return { ...a.result, attempt_id: a.id!, passage_text: p?.text };
+  },
   assess: async ({ child, passage, listen }) => {
     const language: ReadingLanguage = passage.language ?? readingLangOf(child);
     const words = listen?.words ?? [];
@@ -198,6 +219,8 @@ export const demoBackend: Backend = {
     demoDone.en = false;
   },
   nextPassage: async (child) => demoPassage(readingLangOf(child)),
+  getPassage: async () => demoPassage(demoLang),
+  getAttempt: async () => ({ ...demoResult(demoLang), passage_text: demoPassage(demoLang).text }),
   assess: async ({ child }) => {
     const language = readingLangOf(child);
     await new Promise((r) => setTimeout(r, 1800));

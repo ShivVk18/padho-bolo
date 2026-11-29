@@ -1,18 +1,41 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+import time
 
-from app import asr, feedback
+from fastapi import APIRouter
+from sqlalchemy import text
+from sqlmodel import Session
+
+from app import asr, db, feedback
 from app.config import settings
 from app.schemas import Health
 
 router = APIRouter(tags=["health"])
+_STARTED = time.monotonic()
+
+
+def _db_ok() -> bool:
+    try:
+        with Session(db.engine) as s:
+            s.exec(text("SELECT 1"))  # type: ignore[call-overload]
+        return True
+    except Exception:  # noqa: BLE001
+        return False
 
 
 @router.get("/health", response_model=Health)
 def health() -> Health:  # sync: the (cached, 1 s) Ollama probe runs in the threadpool
+    whisper = asr.status()
+    db_state = "ok" if _db_ok() else "error"
     return Health(
-        whisper=asr.status(),
+        status="ok" if whisper == "ready" and db_state == "ok" else "degraded",
+        whisper=whisper,
+        live=asr.live_status(),
         llm="available" if feedback.llm_available() else "unavailable",
+        db=db_state,
+        whisper_model="mock" if settings.ASR_MOCK else settings.WHISPER_MODEL,
+        live_model="mock" if settings.ASR_MOCK else settings.LIVE_WHISPER_MODEL,
+        asr_mock=settings.ASR_MOCK,
         version=settings.VERSION,
+        uptime_sec=int(time.monotonic() - _STARTED),
     )

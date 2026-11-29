@@ -1,7 +1,7 @@
+import { testHealth } from "@/test/fixtures";
 import { decideMode, isDemoUrl, storageScope } from "./mode";
 
-const ok = (whisper: "ready" | "loading" | "error") =>
-  ({ kind: "ok", health: { whisper, llm: "unavailable", version: "1" } }) as const;
+const ok = (whisper: "ready" | "loading" | "error") => ({ kind: "ok", health: testHealth({ whisper }) }) as const;
 
 describe("decideMode", () => {
   it("demo wins over everything", () => {

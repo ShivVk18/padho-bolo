@@ -32,102 +32,8 @@ ERROR_KEYS = {"code", "message_hi", "message_en"}
 # fixtures
 # ---------------------------------------------------------------------------
 
-@pytest.fixture(scope="session")
-def audio_files(tmp_path_factory):
-    d = tmp_path_factory.mktemp("audio")
+from tests.helpers import assess, make_child, words_for  # noqa: E402,F401
 
-    def gen(name, *args):
-        path = d / name
-        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *args, str(path)], check=True)
-        return path
-
-    files = {
-        "webm": gen("tone.webm", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "libopus"),
-        "wav": gen("tone.wav", "-f", "lavfi", "-i", "sine=frequency=440:duration=2"),
-        "long": gen("long.wav", "-f", "lavfi", "-i", "sine=frequency=300:duration=4", "-ar", "8000"),
-        "empty_wav": gen("empty.wav", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "0"),
-    }
-    garbage = d / "garbage.webm"
-    garbage.write_bytes(b"this is definitely not audio" * 50)
-    files["garbage"] = garbage
-    return files
-
-
-@pytest.fixture()
-def engine(monkeypatch):
-    eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    monkeypatch.setattr(db, "engine", eng)  # lifespan's init_db() and get_session() use this
-    yield eng
-    SQLModel.metadata.drop_all(eng)
-
-
-@pytest.fixture()
-def fake_asr(monkeypatch):
-    """Whisper 'ready' with a scripted transcript; records the wav paths it was given."""
-    state = {"words": [], "calls": [], "exc": None}
-
-    def transcribe(wav_path):
-        assert os.path.exists(wav_path), "wav must exist while transcribing"
-        state["calls"].append(wav_path)
-        if state["exc"]:
-            raise state["exc"]
-        return list(state["words"])
-
-    monkeypatch.setattr(asr, "transcribe", transcribe)
-    asr._reset_for_tests(model=object(), status_value="ready")
-    yield state
-    asr._reset_for_tests()
-
-
-@pytest.fixture()
-def tmpdirs(monkeypatch):
-    """Record every temp dir app.audio creates."""
-    made: list[str] = []
-    real = tempfile.mkdtemp
-
-    def mkdtemp(*a, **kw):
-        p = real(*a, **kw)
-        made.append(p)
-        return p
-
-    monkeypatch.setattr(audio.tempfile, "mkdtemp", mkdtemp)
-    return made
-
-
-@pytest.fixture()
-def client(engine, fake_asr, monkeypatch):
-    monkeypatch.setattr(settings, "ASR_PRELOAD", False)
-    monkeypatch.setattr(settings, "LLM_ENABLED", False)
-    monkeypatch.setattr(feedback, "_transport", None)
-    feedback.reset_cache()
-    with TestClient(app, raise_server_exceptions=False) as c:  # runs lifespan → init_db + seed
-        yield c
-    feedback.reset_cache()
-
-
-def make_child(client, name="रिया", grade=2, avatar="lion") -> dict:
-    r = client.post("/api/children", json={"name": name, "grade": grade, "avatar": avatar})
-    assert r.status_code == 201, r.text
-    return r.json()
-
-
-def words_for(text: str, drop: set[int] = frozenset(), wrong: dict[int, str] | None = None,
-              step: float = 0.5, prob: float = 0.95) -> list[dict]:
-    """A scripted Whisper transcript of `text` (one word every `step` seconds)."""
-    wrong = wrong or {}
-    out, t = [], 0.3
-    for i, tok in enumerate(tokenise(text)):
-        if i in drop:
-            continue
-        out.append({"word": wrong.get(i, tok), "start": round(t, 3), "end": round(t + step * 0.8, 3), "prob": prob})
-        t += step
-    return out
-
-
-def assess(client, child_id, passage_id, path, mime="audio/webm"):
-    with open(path, "rb") as fh:
-        return client.post("/api/assess", data={"child_id": str(child_id), "passage_id": str(passage_id)},
-                           files={"audio": (os.path.basename(path), fh, mime)})
 
 
 def assert_error(r, status, code):
@@ -145,12 +51,18 @@ def assert_error(r, status, code):
 def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"whisper": "ready", "llm": "unavailable", "version": settings.VERSION}
+    body = r.json()
+    assert set(body) == {"status", "whisper", "live", "llm", "db", "whisper_model", "live_model",
+                         "asr_mock", "version", "uptime_sec"}
+    assert body["whisper"] == "ready" and body["llm"] == "unavailable" and body["version"] == settings.VERSION
+    assert body["status"] == "ok" and body["db"] == "ok" and body["asr_mock"] is False
+    assert isinstance(body["uptime_sec"], int)
 
 
 def test_health_loading(client):
     asr._reset_for_tests(status_value="loading")
-    assert client.get("/api/health").json()["whisper"] == "loading"
+    body = client.get("/api/health").json()
+    assert body["whisper"] == "loading" and body["status"] == "degraded"
 
 
 def test_error_formats(client):
@@ -181,7 +93,7 @@ def test_children_crud_and_cascade(client, engine, fake_asr, audio_files):
     b = make_child(client, name="Aman", grade=1, avatar="elephant")
     assert a["name"] == "रिया" and a["grade"] == 2 and a["avatar"] == "lion"
     assert a["created_at"].endswith("Z") and "T" in a["created_at"]
-    assert set(a) == {"id", "name", "grade", "avatar", "created_at"}
+    assert set(a) == {"id", "name", "grade", "avatar", "reading_language", "created_at"}
 
     listed = client.get("/api/children").json()
     assert [c["id"] for c in listed] == [a["id"], b["id"]]
@@ -219,7 +131,7 @@ def test_passages_rotation_never_repeats_last(client, engine, fake_asr, audio_fi
     seen = []
     for _ in range(len(seed_ids) + 1):
         p = client.get(f"/api/passages/next?child_id={child['id']}").json()
-        assert set(p) == {"id", "grade", "text", "source"}
+        assert set(p) == {"id", "grade", "language", "text", "source", "level"}
         assert p["grade"] == 3 and p["source"] == "seed"
         if seen:
             assert p["id"] != seen[-1]
@@ -286,7 +198,10 @@ def test_assess_end_to_end(client, fake_asr, audio_files, tmpdirs):
     body = r.json()
     assert set(body) == {"attempt_id", "transcript", "word_results", "insertions", "correct", "total", "cwpm",
                          "accuracy", "duration_sec", "long_pauses", "difficult_words", "band",
-                         "change_vs_last", "feedback_text_hi", "feedback_source"}
+                         "change_vs_last", "feedback_text_hi", "feedback_source",
+                         "language", "feedback_text_en", "child_id", "passage_id", "started_at", "level",
+                         "level_change", "client_attempt_id", "source"}
+    assert body["source"] == "upload" and body["level_change"] is None and body["passage_id"] == p["id"]
     assert body["total"] == len(toks) and body["correct"] == len(toks) - 2
     assert body["transcript"] == " ".join(w["word"] for w in fake_asr["words"])
     wr = body["word_results"]
@@ -418,11 +333,11 @@ def test_progress_shape(client, engine, fake_asr, audio_files):
         cwpms.append(assess(client, child["id"], p["id"], audio_files["wav"], "audio/wav").json()["cwpm"])
 
     body = client.get(f"/api/children/{child['id']}/progress").json()
-    assert set(body) == {"attempts", "weekly_summary_hi", "streak_days", "best_cwpm"}
+    assert set(body) == {"language", "attempts", "weekly_summary_hi", "weekly_summary_en", "streak_days", "best_cwpm"}
     assert len(body["attempts"]) == 7
     assert [a["cwpm"] for a in body["attempts"]] == cwpms[-7:]  # oldest → newest
     a0 = body["attempts"][0]
-    assert set(a0) == {"attempt_id", "started_at", "cwpm", "accuracy", "band"}
+    assert set(a0) == {"attempt_id", "started_at", "language", "cwpm", "accuracy", "band"}
     assert a0["started_at"].endswith("Z")
     assert body["best_cwpm"] == max(cwpms)
     assert body["streak_days"] == 1

@@ -26,3 +26,11 @@ def next_passage(
     if p is None:
         raise ApiError("passage_not_found", message_en=f"No {lang} passages for grade {child.grade}.")
     return passage_out(p)
+
+
+@router.get("/passages/{passage_id}", response_model=PassageOut)
+def get_passage(passage_id: int, session: Session = Depends(db.get_session)) -> dict:
+    p = db.get_passage(session, passage_id)
+    if p is None:
+        raise ApiError("passage_not_found")
+    return passage_out(p)

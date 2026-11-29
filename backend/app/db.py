@@ -17,7 +17,7 @@ from sqlalchemy import func, inspect, text
 from sqlalchemy.engine import Engine, make_url
 from sqlmodel import Session, SQLModel, col, create_engine, delete, select
 
-from app.models import Attempt, Child, Passage, WordStat, utcnow
+from app.models import Attempt, Child, ChildLevel, Passage, PracticeStat, WordStat, utcnow
 
 __all__ = [
     "engine",
@@ -72,6 +72,28 @@ engine: Engine = make_engine(_database_url())
 # v2 columns added to v1 tables (all default to Hindi, the only v1 language).
 _V2_COLUMNS: dict[str, str] = {"child": "reading_language", "passage": "language", "attempt": "language"}
 
+# v3 columns: (table, column, DDL type + default). JSON columns are TEXT-affinity on SQLite.
+_V3_COLUMNS: list[tuple[str, str, str]] = [
+    ("passage", "level", "INTEGER NOT NULL DEFAULT 1"),
+    ("attempt", "feedback_text_en", "VARCHAR NOT NULL DEFAULT ''"),
+    ("attempt", "client_attempt_id", "VARCHAR"),
+    ("attempt", "source", "VARCHAR NOT NULL DEFAULT 'upload'"),
+    ("attempt", "level", "INTEGER NOT NULL DEFAULT 1"),
+    ("attempt", "change_vs_last", "INTEGER"),
+    ("attempt", "difficult_words", "JSON NOT NULL DEFAULT '[]'"),
+    ("attempt", "level_change", "JSON"),
+]
+
+
+def _migrate_v2_to_v3(eng: Engine) -> None:
+    """Add v3 columns to an existing database (no-op on a fresh one; create_all makes new tables)."""
+    insp = inspect(eng)
+    tables = set(insp.get_table_names())
+    with eng.begin() as conn:
+        for table, column, ddl in _V3_COLUMNS:
+            if table in tables and column not in {c["name"] for c in insp.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+
 
 def _migrate_v1_to_v2(eng: Engine) -> bool:
     """Upgrade a v1 database in place. Returns True if the wordstat table needs a row copy.
@@ -116,6 +138,7 @@ def init_db(engine: Optional[Engine] = None) -> None:
 
     eng = engine if engine is not None else globals()["engine"]
     needs_copy = _migrate_v1_to_v2(eng)
+    _migrate_v2_to_v3(eng)
     SQLModel.metadata.create_all(eng)
     if needs_copy:
         _copy_wordstat_v1(eng)
@@ -182,6 +205,8 @@ def delete_child_cascade(session: Session, child_id: int) -> bool:
         return False
     session.exec(delete(Attempt).where(col(Attempt.child_id) == child_id))  # type: ignore[call-overload]
     session.exec(delete(WordStat).where(col(WordStat.child_id) == child_id))  # type: ignore[call-overload]
+    session.exec(delete(PracticeStat).where(col(PracticeStat.child_id) == child_id))  # type: ignore[call-overload]
+    session.exec(delete(ChildLevel).where(col(ChildLevel.child_id) == child_id))  # type: ignore[call-overload]
     session.delete(child)
     session.commit()
     return True
@@ -202,9 +227,9 @@ def list_passages(session: Session, grade: int, source: Optional[str] = None, la
 
 
 def create_passage(
-    session: Session, grade: int, text: str, source: str = "generated", language: str = "hi"
+    session: Session, grade: int, text: str, source: str = "generated", language: str = "hi", level: int = 1
 ) -> Passage:
-    passage = Passage(grade=grade, text=text, source=source, language=language)
+    passage = Passage(grade=grade, text=text, source=source, language=language, level=level)
     session.add(passage)
     session.commit()
     session.refresh(passage)

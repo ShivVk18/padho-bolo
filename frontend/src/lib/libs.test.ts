@@ -1,3 +1,4 @@
+import { testHealth } from "@/test/fixtures";
 import type { AttemptSummary } from "@contracts/types";
 import { ApiClientError, pollHealth, request } from "./api";
 import { feedbackEn, feedbackHi, weeklySummary } from "./feedback";
@@ -20,7 +21,7 @@ describe("feedback templates", () => {
   });
   it("summarises the week", () => {
     const now = new Date("2026-11-28T12:00:00Z");
-    const a = (d: string, cwpm: number): AttemptSummary => ({ attempt_id: 1, started_at: d, cwpm, accuracy: 1, band: "green" });
+    const a = (d: string, cwpm: number): AttemptSummary => ({ attempt_id: 1, started_at: d, language: "hi", cwpm, accuracy: 1, band: "green" });
     const s = weeklySummary("hi", "रिया", [a("2026-11-25T10:00:00Z", 30), a("2026-11-27T10:00:00Z", 40)], now);
     expect(s).toContain("2 कहानियाँ पढ़ीं");
     expect(s).toContain("10 शब्द ज़्यादा");
@@ -156,7 +157,7 @@ describe("api client", () => {
       fastMs: 5,
       check: async () => {
         if (n++ === 0) throw new Error("down");
-        return { whisper: "ready", llm: "unavailable", version: "1" };
+        return testHealth();
       },
     });
     await new Promise((r) => setTimeout(r, 40));

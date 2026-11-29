@@ -7,10 +7,11 @@ import { AppContext, type AppState } from "@/state/context";
 import { DEFAULT_PREFS } from "@/lib/prefs";
 import { demoBackend } from "@/lib/service";
 
-const child: Child = { id: 7, name: "रिया", grade: 2, avatar: "lion", created_at: "2026-11-28T00:00:00Z" };
+const child: Child = { id: 7, name: "रिया", grade: 2, avatar: "lion", reading_language: "hi", created_at: "2026-11-28T00:00:00Z" };
 
 const result: AssessResult = {
   attempt_id: 3,
+  language: "hi",
   transcript: "सोनू बजार दादी",
   word_results: [
     { word: "सोनू", status: "correct", heard: "सोनू" },
@@ -29,6 +30,7 @@ const result: AssessResult = {
   band: "yellow",
   change_vs_last: 5,
   feedback_text_hi: "आज रिया ने 42 शब्द प्रति मिनट सही पढ़े।",
+  feedback_text_en: "Today Riya read 42 words correctly per minute.",
   feedback_source: "template",
 };
 
@@ -46,6 +48,7 @@ function state(over: Partial<AppState> = {}): AppState {
     children: [child],
     child,
     addChild: async () => child,
+    setReadingLanguage: async () => {},
     passage: null,
     loadPassage: async () => null,
     startAssess: () => {},

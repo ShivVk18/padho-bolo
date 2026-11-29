@@ -1,6 +1,10 @@
-import type { Messages } from "./hi";
+import { dashEn } from "./areas/dash";
+import { learnEn } from "./areas/learn";
+import { shellEn } from "./areas/shell";
+import { voiceEn } from "./areas/voice";
+import type { baseHi, Messages } from "./hi";
 
-export const en: Messages = {
+const baseEn: Record<keyof typeof baseHi, string> = {
   appName: "Padho Bolo",
   replay: "Listen again",
   back: "Back",
@@ -115,3 +119,5 @@ export const en: Messages = {
   switchedTo: "Okay, {lang} stories from now on.",
   readingIn: "Reading in {lang}",
 };
+
+export const en: Messages = { ...baseEn, ...shellEn, ...voiceEn, ...learnEn, ...dashEn };
