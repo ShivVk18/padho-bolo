@@ -1,14 +1,10 @@
 import { NavLink } from "react-router-dom";
-import { useI18n, type MessageKey } from "@/i18n";
+import { useI18n } from "@/i18n";
+import { NAV_ITEMS } from "./navItems";
 
-const TABS: { to: string; icon: string; label: MessageKey }[] = [
-  { to: "/home", icon: "🏠", label: "nav_home" },
-  { to: "/practice", icon: "⭐", label: "nav_practice" },
-  { to: "/dashboard", icon: "📈", label: "nav_progress" },
-  { to: "/settings", icon: "⚙️", label: "nav_settings" },
-];
+const TABS = NAV_ITEMS.filter((i) => i.tab);
 
-/** Four big icon tabs with short Hindi labels. Active tab is orange. */
+/** Phone only (< 768px): four big icon tabs with short Hindi labels. Active tab is orange. */
 export function BottomNav() {
   const { t } = useI18n();
   return (
@@ -19,13 +15,14 @@ export function BottomNav() {
     >
       <ul className="mx-auto grid max-w-md grid-cols-4 gap-1 px-2 py-1.5">
         {TABS.map((tab) => (
-          <li key={tab.to}>
+          <li key={tab.id}>
             <NavLink
               to={tab.to}
+              end
               aria-label={t(tab.label)}
               className={({ isActive }) =>
                 `flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl font-heading text-base font-semibold transition active:scale-95 ${
-                  isActive ? "bg-primary/15 text-[#B45309]" : "text-muted hover:bg-soft"
+                  isActive ? "bg-primary/15 text-[#92400E]" : "text-muted hover:bg-soft"
                 }`
               }
             >

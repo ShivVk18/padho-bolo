@@ -5,7 +5,8 @@
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Owl } from "@/components/decor";
-import { NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
+import { NoVoiceNote, Pill } from "@/components/ui";
+import { ListenButton } from "@/components/page";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
 import { errorMessage } from "./errors";
@@ -54,7 +55,7 @@ export function ErrorState({
       {!compact && <Owl mood="thinking" size={130} />}
       <div className="flex w-full items-center gap-3 rounded-card bg-card p-4 text-left shadow-card">
         <p className="flex-1 font-heading text-xl">{text}</p>
-        <SpeakerButton text={text} />
+        <ListenButton text={text} />
       </div>
       <NoVoiceNote text={text} />
       {onRetry && (

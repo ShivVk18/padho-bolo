@@ -3,6 +3,7 @@ import { dashHi } from "./areas/dash";
 import { learnHi } from "./areas/learn";
 import { shellHi } from "./areas/shell";
 import { voiceHi } from "./areas/voice";
+import { webHi } from "./areas/web";
 
 export const baseHi = {
   appName: "पढ़ो बोलो",
@@ -121,7 +122,7 @@ export const baseHi = {
 } as const;
 
 // v3: each agent owns one area file in ./areas (no shared-file edits).
-export const hi = { ...baseHi, ...shellHi, ...voiceHi, ...learnHi, ...dashHi } as const;
+export const hi = { ...baseHi, ...shellHi, ...voiceHi, ...learnHi, ...dashHi, ...webHi } as const;
 
 export type MessageKey = keyof typeof hi;
 export type Messages = Record<MessageKey, string>;

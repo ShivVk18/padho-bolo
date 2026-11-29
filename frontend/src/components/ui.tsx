@@ -70,7 +70,7 @@ export function Pill({ tone = "primary", icon, className, children, ...rest }: P
     primary: "bg-primary text-on-primary hover:bg-primary-hover",
     periwinkle: "bg-periwinkle text-ink hover:brightness-95",
     soft: "bg-card text-ink hover:bg-soft",
-    green: "bg-correct text-white hover:brightness-95",
+    green: "bg-correct text-ink hover:brightness-95",
     danger: "bg-[#FDE2E2] text-[#991B1B] hover:brightness-95",
   };
   return (

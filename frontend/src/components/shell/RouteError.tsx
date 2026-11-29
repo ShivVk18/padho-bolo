@@ -1,6 +1,7 @@
 import { useNavigate, useRouteError } from "react-router-dom";
 import { Owl } from "@/components/decor";
-import { NoVoiceNote, Pill, SpeakerButton } from "@/components/ui";
+import { NoVoiceNote, Pill } from "@/components/ui";
+import { ListenButton } from "@/components/page";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
 
@@ -17,7 +18,7 @@ export function OwlHomeScreen({ title, speak, testId }: { title: string; speak: 
       </h1>
       <NoVoiceNote text={speak} />
       <div className="flex w-full items-center gap-3">
-        <SpeakerButton text={speak} />
+        <ListenButton text={speak} />
         <Pill className="min-h-20 flex-1 text-2xl" onClick={() => navigate("/home", { replace: true })} icon={<span aria-hidden="true">🏠</span>}>
           {t("nav_go_home")}
         </Pill>

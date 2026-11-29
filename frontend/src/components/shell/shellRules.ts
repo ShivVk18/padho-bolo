@@ -11,7 +11,15 @@ export interface ShellConfig {
   wide: boolean;
   /** title used when the page does not call useScreenMeta */
   defaultTitle: MessageKey | null;
+  /** tablet / desktop: show the icon rail or sidebar (false on first-run / consent screens) */
+  nav: boolean;
+  /** reading focus mode: the desktop sidebar collapses to the icon rail */
+  focus: boolean;
+  /** breadcrumb trail before the page title (desktop top bar) */
+  crumbs: { key: MessageKey; to: string }[];
 }
+
+const HOME_CRUMB = { key: "nav_home" as MessageKey, to: "/home" };
 
 const KNOWN = /^\/(welcome|setup|children|home|read\/[^/]+|checking\/[^/]+|result\/[^/]+|practice|dashboard|dashboard\/all|settings|about|progress|consent)?\/?$/;
 
@@ -30,25 +38,58 @@ export function isKnownPath(pathname: string): boolean {
 
 export function shellFor(pathname: string, opts: { hasChildren: boolean }): ShellConfig {
   const p = normalisePath(pathname);
-  const base: ShellConfig = { topBar: true, back: true, bottomNav: true, wide: false, defaultTitle: null };
+  const base: ShellConfig = {
+    topBar: true,
+    back: true,
+    bottomNav: true,
+    wide: false,
+    defaultTitle: null,
+    nav: true,
+    focus: false,
+    crumbs: [HOME_CRUMB],
+  };
   if (p === "/" || p === "/about" || p === "/progress" || p === "/consent") {
-    return { ...base, topBar: false, back: false, bottomNav: false };
+    return { ...base, topBar: false, back: false, bottomNav: false, nav: false, crumbs: [] };
   }
-  if (p === "/home") return { ...base, topBar: false, back: false, defaultTitle: "nav_home" };
-  if (p === "/welcome") return { ...base, back: false, bottomNav: false, defaultTitle: "nav_title_welcome" };
+  // Phone: no top bar on home (the page has its own header). Tablet/desktop always show the top bar.
+  if (p === "/home") return { ...base, topBar: false, back: false, defaultTitle: "nav_home", crumbs: [] };
+  if (p === "/welcome") {
+    return { ...base, back: false, bottomNav: false, nav: false, defaultTitle: "nav_title_welcome", crumbs: [] };
+  }
   if (p === "/setup") {
-    return { ...base, back: opts.hasChildren, bottomNav: opts.hasChildren, defaultTitle: "nav_title_setup" };
+    const known = opts.hasChildren;
+    return {
+      ...base,
+      back: known,
+      bottomNav: known,
+      nav: known,
+      defaultTitle: "nav_title_setup",
+      crumbs: known ? [HOME_CRUMB, { key: "nav_title_children", to: "/children" }] : [],
+    };
   }
-  if (p.startsWith("/read/")) return { ...base, bottomNav: false, defaultTitle: "nav_title_read" };
-  if (p.startsWith("/checking/")) return { ...base, bottomNav: false, defaultTitle: "nav_title_checking" };
+  if (p.startsWith("/read/")) return { ...base, bottomNav: false, focus: true, defaultTitle: "nav_title_read" };
+  if (p.startsWith("/checking/")) return { ...base, bottomNav: false, focus: true, defaultTitle: "nav_title_checking" };
   if (p === "/children") return { ...base, defaultTitle: "nav_title_children" };
   if (p.startsWith("/result/")) return { ...base, defaultTitle: "nav_title_result" };
   if (p === "/practice") return { ...base, defaultTitle: "nav_title_practice" };
-  if (p === "/dashboard/all") return { ...base, wide: true, defaultTitle: "nav_title_dashboard_all" };
+  if (p === "/dashboard/all") {
+    return {
+      ...base,
+      wide: true,
+      defaultTitle: "nav_title_dashboard_all",
+      crumbs: [HOME_CRUMB, { key: "nav_progress", to: "/dashboard" }],
+    };
+  }
   if (p === "/dashboard") return { ...base, wide: true, defaultTitle: "nav_title_dashboard" };
   if (p === "/settings") return { ...base, defaultTitle: "nav_title_settings" };
   // 404: top bar (back → home), no bottom nav.
   return { ...base, bottomNav: false, defaultTitle: "nav_title_notfound" };
+}
+
+/** Browser tab title, e.g. "अभ्यास · पढ़ो बोलो". */
+export function documentTitle(pageTitle: string, appName: string): string {
+  const t = pageTitle.trim();
+  return t && t !== appName ? `${t} · ${appName}` : appName;
 }
 
 /** Logical parent for the top-bar back button when there is no in-app history. */

@@ -129,7 +129,8 @@ export function CountUp({ value, className }: { value: string; className?: strin
     .map((part) => (/^\d+$/.test(part) ? String(Math.round(Number(part) * progress)) : part))
     .join("");
   return (
-    <span ref={ref} className={className} aria-label={value}>
+    <span ref={ref} className={className}>
+      <span className="sr-only">{value}</span>
       <span aria-hidden="true">{shown}</span>
     </span>
   );
