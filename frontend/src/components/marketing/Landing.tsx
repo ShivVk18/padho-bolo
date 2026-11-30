@@ -108,7 +108,7 @@ const steps = [
     img: "step-1.webp", alt: "A mother's hand with bangles taps a big orange button on a phone — माँ फ़ोन पर बड़ा नारंगी बटन दबा रही हैं" },
   { title: "Child reads", hi: "बच्चा पढ़ता है", body: "A short, original, class-level Hindi story appears. The child reads it aloud.", icon: icons.book, bg: c.pink,
     img: "step-2.webp", alt: "A girl reads a story aloud from a phone — बच्ची फ़ोन पर कहानी ज़ोर से पढ़ रही है" },
-  { title: "AI listens", hi: "AI सुनता है", body: "Open-source Whisper transcribes on your own server; code compares word by word.", icon: icons.ear, bg: c.periwinkle,
+  { title: "AI listens", hi: "AI सुनता है", body: "The phone listens — Chrome's speech recognition or open-source Whisper inside the browser; code compares word by word.", icon: icons.ear, bg: c.periwinkle,
     img: "step-3.webp", alt: "Mother and daughter lean in over a phone on a small table, waiting for the result — माँ और बेटी फ़ोन पर नतीजे का इंतज़ार कर रही हैं" },
   { title: "App speaks", hi: "ऐप बोलकर बताता है", body: "Warm spoken feedback: words per minute, tricky words, and what to practise tomorrow.", icon: icons.speaker, bg: c.soft,
     img: "step-4.webp", alt: "The mother listens to the phone and smiles while her daughter claps — माँ फ़ोन पर सुनकर मुस्कुरा रही हैं और बेटी ताली बजा रही है" },
@@ -117,15 +117,15 @@ const steps = [
 const stats = [
   { value: "45–60", unit: "wpm", label: "Class 2 reading target", note: "NIPUN Bharat goal; Class 3: ≥ 60 wpm with meaning" },
   { value: "35–54", unit: "CWPM", label: "Hindi oral reading benchmark", note: "Foundational Learning Study 2022 (average band)" },
-  { value: "0", unit: "", label: "audio recordings stored", note: "Audio is deleted right after transcription" },
-  { value: "100%", unit: "", label: "open-source models", note: "Whisper + optional local LLM via Ollama" },
+  { value: "0", unit: "", label: "recordings saved or uploaded", note: "Padho Bolo keeps only text and scores, on the phone" },
+  { value: "₹0", unit: "", label: "to host", note: "One Next.js app on a free tier — no database server" },
 ];
 
 const tech = [
-  { title: "Whisper, open-source", body: "Speech recognition with faster-whisper. Swappable for an IndicWhisper Hindi model.", icon: icons.mic, bg: c.periwinkle },
-  { title: "Local AI only", body: "Everything runs on your own machine or server. No third-party AI APIs.", icon: icons.chip, bg: c.sunshine },
-  { title: "Audio deleted", body: "Children's voices are deleted immediately after transcription. Only text and scores remain.", icon: icons.trash, bg: c.pink },
-  { title: "No keys needed", body: "Run docker compose up and it works — no accounts, API keys or paid services.", icon: icons.key, bg: c.soft },
+  { title: "Whisper in the browser", body: "Open-source Whisper can run inside Chrome — private, no server. Swappable for a Hindi-tuned model.", icon: icons.mic, bg: c.periwinkle },
+  { title: "Data stays on the phone", body: "Children, readings and scores live in the browser. No accounts, no database server.", icon: icons.chip, bg: c.sunshine },
+  { title: "Voice never stored", body: "Padho Bolo never saves or uploads a recording. Only text and scores remain.", icon: icons.trash, bg: c.pink },
+  { title: "AI optional", body: "With one key, Gemini phrases the feedback — it never hears the audio or changes a score.", icon: icons.key, bg: c.soft },
 ];
 
 const quotes = [
@@ -141,7 +141,7 @@ const features: { title: string; hi: string; body: string; emoji: string; bg: st
   { title: "Word practice", hi: "कठिन शब्दों का अभ्यास", body: "Tricky words come back one at a time: listen, say it, get a big green tick.", emoji: "⭐", bg: c.pink },
   { title: "Levels", hi: "लेवल 1 से 5", body: "Three green readings in a row move the child up; stories grow with them.", emoji: "🪜", bg: c.sunshine },
   { title: "Reading health dashboard", hi: "पढ़ाई की सेहत", body: "A 0–100 health ring, trends against the class target, and two spoken next steps.", emoji: "📈", bg: c.periwinkle },
-  { title: "Works when the server is down", hi: "सर्वर न हो तब भी", body: "Falls back to the browser's own speech recognition and syncs the reading later.", emoji: "💻", bg: c.pink },
+  { title: "Runs on the phone", hi: "इसी फ़ोन पर", body: "Scoring, levels and the dashboard run in the browser; add it to the home screen like an app.", emoji: "📱", bg: c.pink },
 ];
 
 
@@ -152,7 +152,7 @@ const ribbonTop = [
   "बच्चे की आवाज़ कभी सहेजी नहीं जाती",
   "100% open-source models",
   "Class 1–3 Hindi",
-  "No API keys · runs on your own server",
+  "Free to host · data stays on the phone",
   "हर दिन बस दो मिनट",
 ];
 
@@ -541,8 +541,8 @@ export default function Landing() {
                   Private by design, open by default
                 </h2>
                 <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#C9C6D9]">
-                  Scores are computed by deterministic, tested code — never by an AI model. An optional local LLM only helps with
-                  the wording of feedback.
+                  Scores are computed by deterministic, tested code on the phone — never by an AI model. Optional Gemini only
+                  helps with the wording of feedback and new practice stories.
                 </p>
               </Reveal>
               <Stagger className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -644,7 +644,7 @@ export default function Landing() {
                 <h2 id="cta-title" className="text-balance text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
                   Hear it for yourself
                 </h2>
-                <p className="mt-2 text-lg text-[#1E1B2E]">Open the web app in Chrome on any laptop, tablet or phone — no API keys, nothing to install.</p>
+                <p className="mt-2 text-lg text-[#1E1B2E]">Open the web app in Chrome on any laptop, tablet or phone — no sign-up, nothing to install.</p>
               </div>
               <a href={DEMO_URL} className={`${darkBtn} relative`}>
                 Try the demo
