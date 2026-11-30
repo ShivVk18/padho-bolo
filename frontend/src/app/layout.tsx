@@ -45,7 +45,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="hi" className={`${baloo.variable} ${notoDeva.variable}`}>
+    <html lang="hi" data-scroll-behavior="smooth" className={`${baloo.variable} ${notoDeva.variable}`}>
       <body>{children}</body>
     </html>
   );

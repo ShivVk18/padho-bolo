@@ -33,6 +33,17 @@
   --font-reading: var(--font-noto-deva), var(--font-baloo), "Noto Sans Devanagari", "Baloo 2", system-ui, sans-serif;
 }
 
+/* Navbar anchors (#how-it-works, #impact, #privacy) glide to their section; data-scroll-behavior on <html>
+   makes Next.js jump instantly on page navigations. Reduced motion → instant (see the media query below). */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Land each section below the sticky landing navbar, not under it. */
+section[id] {
+  scroll-margin-top: 88px;
+}
+
 html,
 body {
   background: var(--color-cream);
