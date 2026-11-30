@@ -32,6 +32,11 @@ test("first run → register → read → result → dashboard → practice → 
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId("onb-mic")).toBeVisible();
     await page.getByRole("button", { name: "बाद में जाँचूँगी" }).click(); // the fake mic is a quiet tone
+    // optional in-browser AI downloads (Whisper / Gemma) — offered, skipped here
+    await expect(page.getByTestId("onb-ai")).toBeVisible();
+    await expect(page.getByTestId("ai-asr")).toBeVisible();
+    await expect(page.getByTestId("ai-llm")).toBeVisible();
+    await page.getByRole("button", { name: "बाद में", exact: true }).click();
     await expect(page.getByTestId("onb-tour")).toBeVisible();
     await page.getByRole("button", { name: /आगे/ }).click();
     await expect(page.getByTestId("onb-done")).toBeVisible();

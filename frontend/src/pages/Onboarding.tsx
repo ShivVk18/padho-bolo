@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Owl } from "@/components/decor";
+import { BrowserAICard } from "@/components/BrowserAICard";
 import { useStartStory } from "@/components/learn/useStartStory";
 import { Card, ListenButton, PageContainer } from "@/components/page";
 import { useScreenMeta } from "@/components/shell/screenMeta";
@@ -88,9 +89,10 @@ export default function Onboarding() {
   const story = useStartStory();
   const [step, setStep] = useState(0);
   const mic = useMicCheck();
-  const total = 3;
+  const total = 4; // mic → in-browser AI (optional downloads) → tour → ready
 
-  const speak = step === 0 ? t("onb_mic_speak") : step === 1 ? t("onb_tour_speak") : t("onb_done_speak");
+  const speak =
+    step === 0 ? t("onb_mic_speak") : step === 1 ? t("onb_ai_speak") : step === 2 ? t("onb_tour_speak") : t("onb_done_speak");
   useScreenMeta({ title: t("onb_title"), speak });
   useSpeakOnEnter(speak);
   useEffect(() => {
@@ -166,6 +168,27 @@ export default function Onboarding() {
       )}
 
       {step === 1 && (
+        <div className="flex flex-col gap-4" data-testid="onb-ai">
+          <Card className="flex flex-col gap-2">
+            <h2 className="font-heading text-2xl font-bold">
+              <Icon name="brain" /> {t("onb_ai_title")}
+            </h2>
+            <p className="text-muted">{t("onb_ai_body")}</p>
+          </Card>
+          <BrowserAICard />
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Pill onClick={next} icon={<Icon name="arrow" />}>
+              {t("onb_next")}
+            </Pill>
+            <Pill tone="soft" onClick={next}>
+              {t("onb_ai_later")}
+            </Pill>
+            <ListenButton text={speak} />
+          </div>
+        </div>
+      )}
+
+      {step === 2 && (
         <Card className="flex flex-col gap-5" data-testid="onb-tour">
           <h2 className="font-heading text-2xl font-bold">{t("onb_tour_title")}</h2>
           <ol className="grid gap-3 sm:grid-cols-3">
@@ -196,7 +219,7 @@ export default function Onboarding() {
         </Card>
       )}
 
-      {step === 2 && (
+      {step === 3 && (
         <Card className="flex flex-col items-center gap-5 text-center" data-testid="onb-done">
           <Owl mood="happy" size={150} />
           <h2 className="font-heading text-3xl font-bold"><Icon name="party" /> {t("onb_done_title")}</h2>
