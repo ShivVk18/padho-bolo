@@ -9,10 +9,10 @@ export function llmConfig() {
   return {
     apiKey: env("LLM_API_KEY"),
     baseUrl,
-    model: env("LLM_MODEL") || "gemini-2.5-flash",
-    timeoutMs: Math.max(1, Number(env("LLM_TIMEOUT_SEC") || 8)) * 1000,
-    // Gemini 2.5+ "thinks" by default, which would use up the small max_tokens budget.
-    reasoningEffort: env("LLM_REASONING_EFFORT") || (baseUrl.includes("generativelanguage.googleapis.com") ? "none" : ""),
+    model: env("LLM_MODEL") || "gemini-3.8-flash",
+    timeoutMs: Math.max(1, Number(env("LLM_TIMEOUT_SEC") || 15)) * 1000,
+    // Gemini 3.x always "thinks" ("none"/"minimal" are rejected); "low" keeps it fast and cheap.
+    reasoningEffort: env("LLM_REASONING_EFFORT") || (baseUrl.includes("generativelanguage.googleapis.com") ? "low" : ""),
     enabled: env("LLM_ENABLED").toLowerCase() !== "false",
   };
 }
@@ -36,7 +36,8 @@ export async function llmGenerate(
     model: c.model,
     messages,
     temperature: opts.temperature ?? 0.2,
-    max_tokens: opts.maxTokens ?? 160,
+    // Generous ceiling: thinking may count towards it. The validators enforce the real length limits.
+    max_tokens: opts.maxTokens ?? 2048,
   };
   if (c.reasoningEffort) body.reasoning_effort = c.reasoningEffort;
   try {

@@ -244,8 +244,8 @@ All optional, server-side, read at request time (Vercel project settings, Docker
 | --- | --- | --- |
 | `LLM_API_KEY` | — | Gemini key; without it the app uses templates and bundled stories |
 | `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | Any OpenAI-compatible API (Groq, OpenRouter, Ollama's `/v1`, …) |
-| `LLM_MODEL` | `gemini-2.5-flash` | |
-| `LLM_TIMEOUT_SEC` | `8` | A failed or slow call falls back to templates and pauses AI calls for 30 s |
+| `LLM_MODEL` | `gemini-3.8-flash` | Thinking level `low` by default (`LLM_REASONING_EFFORT` to change) |
+| `LLM_TIMEOUT_SEC` | `15` | A failed or slow call falls back to templates and pauses AI calls for 30 s |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Absolute URLs for Open Graph images (build time) |
 | `NEXT_OUTPUT` | — | `standalone` for the Docker image (set by the Dockerfile) |
 

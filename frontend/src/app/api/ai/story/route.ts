@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const targets = storyTargets((Array.isArray(b.targets) ? b.targets : []).map((w) => String(w).trim()), language);
   if (!targets.length) return Response.json({ text: null });
   for (let i = 0; i < 2; i++) {
-    const raw = await llmGenerate(storyPrompt(grade, targets, language, level), { system: STORY_SYSTEM, temperature: 0.7, maxTokens: 400 });
+    const raw = await llmGenerate(storyPrompt(grade, targets, language, level), { system: STORY_SYSTEM, temperature: 0.7, maxTokens: 4096 });
     if (raw === null) break;
     const text = cleanStory(raw, language);
     if (validateStory(text, grade, targets, language, level)) return Response.json({ text, targets });

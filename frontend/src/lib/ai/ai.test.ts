@@ -48,7 +48,7 @@ describe("AI routes", () => {
 
   it("status reports whether a key is configured, never the key", async () => {
     const on = await (await statusGET()).json();
-    expect(on).toEqual({ llm: true, model: "gemini-2.5-flash" });
+    expect(on).toEqual({ llm: true, model: "gemini-3.8-flash" });
     vi.stubEnv("LLM_API_KEY", "");
     expect((await (await statusGET()).json()).llm).toBe(false);
   });
@@ -60,7 +60,7 @@ describe("AI routes", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
     expect(init.headers.Authorization).toBe("Bearer test-key");
-    expect(JSON.parse(init.body).reasoning_effort).toBe("none");
+    expect(JSON.parse(init.body).reasoning_effort).toBe("low");
   });
 
   it("feedback: invented numbers or a failing API → null (the app keeps its template)", async () => {
