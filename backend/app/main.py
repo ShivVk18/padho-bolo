@@ -54,6 +54,31 @@ for _module in (children, passages, assess, attempts, progress, practice, level,
     app.include_router(_module.router, prefix="/api", dependencies=[Depends(auth_logic.require_user)])
 
 
-@app.get("/", include_in_schema=False)
-def root() -> dict:
-    return {"name": "Padho Bolo API", "version": settings.VERSION, "health": "/api/health", "docs": "/docs"}
+def _mount_frontend(directory: str) -> None:
+    """Serve the built web app (single-container demo). Real files are served as-is; every other
+    non-API path gets index.html so the React router can handle it (deep links, refresh)."""
+    from pathlib import Path
+
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    root_dir = Path(directory).resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(status_code=404)
+        target = (root_dir / path).resolve()
+        if path and target.is_file() and root_dir in target.parents:
+            headers = {"Cache-Control": "public, max-age=31536000, immutable"} if path.startswith("assets/") else {}
+            return FileResponse(target, headers=headers)
+        return FileResponse(root_dir / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+if settings.FRONTEND_DIR:
+    _mount_frontend(settings.FRONTEND_DIR)
+else:
+
+    @app.get("/", include_in_schema=False)
+    def root() -> dict:
+        return {"name": "Padho Bolo API", "version": settings.VERSION, "health": "/api/health", "docs": "/docs"}

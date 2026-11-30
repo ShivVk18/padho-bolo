@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     # --- HTTP -------------------------------------------------------------------
     # Comma-separated list of allowed origins, or "*".
     CORS_ORIGINS: str = "*"
+    # Single-container demo (e.g. a Hugging Face Space): serve the built web app from this folder too.
+    FRONTEND_DIR: Optional[str] = None
 
     # --- Audio limits -----------------------------------------------------------
     MAX_AUDIO_SEC: float = 90.0
