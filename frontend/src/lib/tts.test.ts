@@ -1,4 +1,4 @@
-import { pickVoice, Speaker } from "./tts";
+import { pickIndianVoice, pickVoice, Speaker, splitForSpeech } from "./tts";
 
 class FakeUtterance {
   text: string;
@@ -98,5 +98,28 @@ describe("Speaker queue", () => {
   it("resolves immediately when speech synthesis is unavailable", async () => {
     delete (window as { speechSynthesis?: unknown }).speechSynthesis;
     await expect(new Speaker().speak("नमस्ते")).resolves.toBeUndefined();
+  });
+});
+
+describe("splitForSpeech", () => {
+  it("splits a story into sentence-sized pieces, joining very short sentences", () => {
+    expect(splitForSpeech("आज बारिश हुई। राजू ने कागज़ की नाव बनाई। नाव पानी में चली। राजू ताली बजाने लगा।")).toEqual([
+      "आज बारिश हुई। राजू ने कागज़ की नाव बनाई।",
+      "नाव पानी में चली। राजू ताली बजाने लगा।",
+    ]);
+    expect(splitForSpeech("Hello! I'm Ollie the Owl.")).toEqual(["Hello! I'm Ollie the Owl."]);
+    const long = "word ".repeat(80).trim() + ".";
+    expect(splitForSpeech(long).every((p) => p.length <= 160)).toBe(true);
+    expect(splitForSpeech(long).join(" ")).toBe(long);
+  });
+});
+
+describe("pickIndianVoice", () => {
+  it("one Indian female voice: Google हिन्दी for Hindi, and for English too unless there is a female en-IN voice", () => {
+    const google = voice("Google हिन्दी", "hi-IN");
+    expect(pickIndianVoice([voice("Google US English", "en-US"), google], "hi")).toBe(google);
+    expect(pickIndianVoice([voice("Google US English", "en-US"), voice("Rishi", "en-IN"), google], "en")).toBe(google);
+    expect(pickIndianVoice([google, voice("Veena", "en-IN")], "en")?.name).toBe("Veena");
+    expect(pickIndianVoice([voice("Madhur", "hi-IN"), voice("Samantha", "en-US")], "hi")).toBeNull();
   });
 });

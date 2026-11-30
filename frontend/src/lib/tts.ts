@@ -55,7 +55,26 @@ export function pickVoice(voices: SpeechSynthesisVoice[], lang: SpeechLang): Spe
   );
 }
 
-/** The server's voice: Kokoro (open-weight) via /api/tts. */
+/**
+ * The Indian female voice the app prefers for BOTH languages (pure, exported for tests): Chrome's / Android's
+ * "Google हिन्दी" (or another female hi-IN voice) — and for English an Indian-English female voice if there
+ * is one, else that same Hindi voice, which reads English with an Indian accent. null → no such voice here.
+ */
+export function pickIndianVoice(voices: SpeechSynthesisVoice[], lang: SpeechLang): SpeechSynthesisVoice | null {
+  const norm = (l: string) => l.replace("_", "-").toLowerCase();
+  const notMale = voices.filter((v) => !MALE.test(v.name));
+  const hiVoices = notMale.filter((v) => norm(v.lang).startsWith("hi"));
+  const hindi =
+    hiVoices.find((v) => /google/i.test(v.name)) ??
+    hiVoices.find((v) => FEMALE.test(v.name)) ??
+    hiVoices[0] ??
+    null;
+  if (lang === "hi") return hindi;
+  const enIn = notMale.filter((v) => norm(v.lang) === "en-in");
+  return enIn.find((v) => FEMALE.test(v.name) || /google/i.test(v.name)) ?? hindi;
+}
+
+/** The server's voice: Kokoro (open-weight) via /api/tts — only for devices without an Indian voice. */
 export interface ServerVoice {
   /** URL that returns audio/wav for `text` in `lang` at `speed` (1 = natural) */
   url: (text: string, lang: SpeechLang, speed: number) => string;
@@ -68,6 +87,32 @@ export const KOKORO_VOICE: ServerVoice = {
 
 /** The app's 0.9 default rate = the model's natural speed. */
 const speedOf = (rate: number) => Math.max(0.6, Math.min(1.5, rate / 0.9));
+
+/**
+ * Splits text into sentence-sized pieces for the server voice (exported for tests). Very short sentences
+ * are joined with the next one; pieces stay under ~160 characters.
+ */
+export function splitForSpeech(text: string, max = 160): string[] {
+  const sentences = text.replace(/\s+/g, " ").trim().match(/[^।.!?]+[।.!?]*["'”’)]*\s*/g) ?? [text];
+  const out: string[] = [];
+  let cur = "";
+  for (const raw of sentences) {
+    const sentence = raw.trim();
+    if (!sentence) continue;
+    if (cur && (cur.length >= 40 || cur.length + sentence.length + 1 > max)) {
+      out.push(cur);
+      cur = "";
+    }
+    cur = cur ? `${cur} ${sentence}` : sentence;
+    while (cur.length > max) {
+      const cut = cur.lastIndexOf(",", max) > 40 ? cur.lastIndexOf(",", max) + 1 : cur.lastIndexOf(" ", max) > 40 ? cur.lastIndexOf(" ", max) : max;
+      out.push(cur.slice(0, cut).trim());
+      cur = cur.slice(cut).trim();
+    }
+  }
+  if (cur) out.push(cur);
+  return out.length ? out : [text];
+}
 
 export class Speaker {
   rate = 0.9;
@@ -82,7 +127,7 @@ export class Speaker {
   /** browser voice chosen per language for this session (never flips between voices) */
   private chosen = new Map<SpeechLang, SpeechSynthesisVoice>();
   private audio: HTMLAudioElement | null = null;
-  private clips = new Map<string, string>(); // text → object URL (small, per session)
+  private clips = new Map<string, Promise<string>>(); // text → object URL (small, per session)
   private queue: QueueItem[] = [];
   private current: QueueItem | null = null;
   private voices: SpeechSynthesisVoice[] = [];
@@ -182,10 +227,12 @@ export class Speaker {
     }
     this.current = item;
     this.emit(true);
-    if (this.server && (await this.playServer(item))) return;
-    if (this.current !== item) return;
     await this.loadVoices();
     if (this.current !== item) return; // cancelled while loading voices
+    // First choice: the device's Indian female voice (Google हिन्दी). The server voice only without one.
+    const indian = pickIndianVoice(synth()?.getVoices().length ? synth()!.getVoices() : this.voices, item.lang);
+    if (!indian && this.server && (await this.playServer(item))) return;
+    if (this.current !== item) return;
     const s = synth();
     if (!s) return this.finish(item);
     if (!this.canPlaySound()) return this.holdUntilGesture(item);
@@ -195,10 +242,13 @@ export class Speaker {
     u.rate = this.rate;
     let voice = this.chosen.get(item.lang) ?? null;
     if (!voice) {
-      voice = pickVoice(this.voices, item.lang);
+      voice = indian ?? pickVoice(this.voices, item.lang);
       if (voice) this.chosen.set(item.lang, voice);
     }
-    if (voice) u.voice = voice;
+    if (voice) {
+      u.voice = voice;
+      u.lang = voice.lang; // e.g. English text read by the hi-IN voice
+    }
     u.onend = () => this.finish(item);
     u.onerror = () => this.finish(item);
     // Chrome sometimes never fires onend; resolve after a generous estimate.
@@ -208,43 +258,70 @@ export class Speaker {
     s.speak(u);
   }
 
-  /** Play the server voice; false → fall back to the browser voice. */
+  /** Fetch (or reuse) the server clip for one piece of text; resolves to an object URL. */
+  private clip(server: ServerVoice, text: string, lang: SpeechLang, speed: number): Promise<string> {
+    const key = `${lang}|${speed.toFixed(2)}|${text}`;
+    const hit = this.clips.get(key);
+    if (hit) return hit;
+    const p = (async () => {
+      // The first clip may wait for the server to load the voice model; one sentence takes 1–3 s after that.
+      const res = await fetch(server.url(text, lang, speed), { signal: AbortSignal.timeout(this.warm ? 30000 : 60000) });
+      if (!res.ok) throw new Error(`tts ${res.status}`);
+      this.warm = true;
+      return URL.createObjectURL(await res.blob());
+    })();
+    p.catch(() => this.clips.delete(key));
+    if (this.clips.size > 80) {
+      const [k, old] = this.clips.entries().next().value as [string, Promise<string>];
+      void old.then((u) => URL.revokeObjectURL(u), () => {});
+      this.clips.delete(k);
+    }
+    this.clips.set(key, p);
+    return p;
+  }
+
+  /**
+   * Play the server voice sentence by sentence: the first sentence starts after ~2 s and the next one is
+   * generated while the current one plays, so long texts (a story, a result) never wait for the whole
+   * text. false → fall back to the browser voice (only if the very first sentence fails).
+   */
   private async playServer(item: QueueItem): Promise<boolean> {
     const server = this.server;
     if (!server || typeof Audio === "undefined") return false;
+    const speed = speedOf(this.rate);
+    const parts = splitForSpeech(item.text);
+    let started = false;
     try {
-      const speed = speedOf(this.rate);
-      const key = `${item.lang}|${speed.toFixed(2)}|${item.text}`;
-      let url = this.clips.get(key);
-      if (!url) {
-        // The first clip may wait for the server to load the voice model (~15 s); later clips take 1–3 s.
-        const res = await fetch(server.url(item.text, item.lang, speed), { signal: AbortSignal.timeout(this.warm ? 20000 : 45000) });
-        if (res.ok) this.warm = true;
-        if (!res.ok) return false;
-        url = URL.createObjectURL(await res.blob());
-        if (this.clips.size > 60) {
-          const [k, old] = this.clips.entries().next().value as [string, string];
-          URL.revokeObjectURL(old);
-          this.clips.delete(k);
+      let next = this.clip(server, parts[0], item.lang, speed);
+      for (let i = 0; i < parts.length; i++) {
+        const url = await next;
+        if (this.current !== item) return true; // cancelled while loading
+        if (i + 1 < parts.length) next = this.clip(server, parts[i + 1], item.lang, speed); // prefetch
+        if (!this.canPlaySound()) {
+          this.holdUntilGesture(item);
+          return true;
         }
-        this.clips.set(key, url);
+        const a = new Audio(url);
+        this.audio = a;
+        await new Promise<void>((resolve, reject) => {
+          a.onended = () => resolve();
+          a.onerror = () => reject(new Error("audio_error"));
+          a.play().then(() => (started = true), reject);
+        });
+        if (this.current !== item) return true;
       }
-      if (this.current !== item) return true; // cancelled while loading
-      if (!this.canPlaySound()) {
-        this.holdUntilGesture(item);
-        return true;
-      }
-      const a = new Audio(url);
-      this.audio = a;
-      a.onended = () => this.finish(item);
-      a.onerror = () => this.finish(item);
-      await a.play();
+      this.audio = null;
+      this.finish(item);
       return true;
     } catch (e) {
       this.audio = null;
       if (this.current !== item) return true;
       if ((e as { name?: string })?.name === "NotAllowedError") {
         this.holdUntilGesture(item); // autoplay rule: the browser voice would be blocked too
+        return true;
+      }
+      if (started) {
+        this.finish(item); // a later sentence failed: stop rather than switch to a different voice mid-way
         return true;
       }
       return false; // network / server error: use the browser voice instead
