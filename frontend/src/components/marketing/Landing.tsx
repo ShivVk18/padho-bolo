@@ -5,7 +5,8 @@ import { Blob, Doodle, FloatingBadge, Owl, WavyUnderline } from "@/components/de
 import { ChildReading, HeroMotherChild } from "@/assets/illustrations";
 import { PhotoCard } from "./PhotoCard";
 import { Marquee, ZigZagEdge } from "./Marquee";
-import { CountUp, HeroEntrance, Parallax, Reveal, ScrollProgress, Stagger, StaggerItem, WordsRise } from "./motion";
+import { CountUp, HeroEntrance, Parallax, Reveal, ScrollProgress, Stagger, StaggerItem } from "./motion";
+import { RiseIn, WordsRiseCss } from "./cssMotion";
 import { LandingNav } from "./LandingNav";
 import { DEMO_URL, focusRing, focusRingDark, GITHUB_URL, navLinks, primaryBtn, btnMotion } from "./shared";
 
@@ -229,27 +230,27 @@ export default function Landing() {
           </Parallax>
           <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-10 sm:px-6 md:grid-cols-[1.05fr_1fr] md:pt-16">
             <div>
-              <Reveal>
+              <RiseIn>
                 <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#1E1B2E]/[0.07] bg-white/80 px-4 py-1.5 text-sm font-bold shadow-[0_8px_24px_rgba(30,27,46,0.06)] backdrop-blur">
                   <Doodle type="sparkle" size={16} /> Voice-first Hindi reading coach
                 </p>
-              </Reveal>
+              </RiseIn>
               <h1
                 id="hero-title"
                 className="text-balance text-[2.5rem] font-extrabold leading-[1.04] tracking-[-0.03em] sm:text-6xl md:text-[4.1rem]"
               >
-                <WordsRise>
+                <WordsRiseCss>
                   {["A reading coach that ", <WavyUnderline key="talks" color={c.primary}>talks</WavyUnderline>, " to parents who can't read"]}
-                </WordsRise>
+                </WordsRiseCss>
               </h1>
-              <Reveal delay={0.55}>
+              <RiseIn delay={0.55}>
                 <p className={`mt-6 max-w-xl ${leadClass}`}>
                   Padho Bolo listens to a Class 1–3 child read a short Hindi story, checks every word, and then{" "}
                   <strong className="text-[#1E1B2E]">speaks</strong> the result to the parent in simple Hindi — so a mother who cannot
                   read the screen can still help her child every day.
                 </p>
-              </Reveal>
-              <Reveal delay={0.7}>
+              </RiseIn>
+              <RiseIn delay={0.7}>
                 <div className="mt-9 flex flex-wrap gap-3">
                   <a href={DEMO_URL} className={primaryBtn}>
                     Try the demo
@@ -264,8 +265,8 @@ export default function Landing() {
                     Watch 2-min video
                   </a>
                 </div>
-              </Reveal>
-              <Reveal delay={0.85}>
+              </RiseIn>
+              <RiseIn delay={0.85}>
                 <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-[#6B6880]">
                   {["No sign-up", "Android + Chrome", "Open source, MIT"].map((t) => (
                     <li key={t} className="flex items-center gap-2">
@@ -276,7 +277,7 @@ export default function Landing() {
                     </li>
                   ))}
                 </ul>
-              </Reveal>
+              </RiseIn>
             </div>
 
             <HeroEntrance>

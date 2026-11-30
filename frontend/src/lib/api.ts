@@ -79,6 +79,8 @@ export interface RequestOptions {
 }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  // Browser mode (no NEXT_PUBLIC_API_URL): there is no server — never hit the frontend origin.
+  if (!HAS_BACKEND) throw new ApiClientError(0, "no_backend", NETWORK_HI, NETWORK_EN);
   const controller = new AbortController();
   const timeoutMs = opts.timeoutMs ?? 15000;
   let timedOut = false;
