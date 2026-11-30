@@ -9,14 +9,19 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
+# The Kokoro voice model (~92 MB) in its own stage: cached, so code changes don't download it again.
+FROM node:22-bookworm-slim AS model
+ENV TTS_MODEL_DIR=/app/tts-models
+WORKDIR /app
+COPY scripts/fetch-tts-model.mjs ./scripts/
+RUN node scripts/fetch-tts-model.mjs
+
 FROM node:22-bookworm-slim AS build
 ENV NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 TTS_MODEL_DIR=/app/tts-models
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
-# Bake the Kokoro voice model (~92 MB) into the image: the container never downloads it.
-RUN npm run tts:fetch
 
 FROM node:22-bookworm-slim AS runner
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 \
@@ -26,7 +31,8 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/tts-voices ./tts-voices
-COPY --from=build --chown=node:node /app/tts-models ./tts-models
+# Baked in: the container never downloads the model.
+COPY --from=model --chown=node:node /app/tts-models ./tts-models
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

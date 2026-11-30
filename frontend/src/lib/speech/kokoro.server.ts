@@ -29,41 +29,39 @@ type Kokoro = {
 type HfEnv = { env: { cacheDir: string } };
 
 /**
- * Points the model cache of the @huggingface/transformers copy that kokoro-js uses at TTS_MODEL_DIR.
- * kokoro-js may be loaded as ESM or CommonJS (two separate module instances), so set both.
+ * Points the model cache of the @huggingface/transformers copy that kokoro-js uses at TTS_MODEL_DIR (where
+ * Docker bakes the model). Found by file path: the standalone build ships only the ESM files, so a
+ * require.resolve() of kokoro-js fails there. Importing the same file gives the same module instance.
  */
-async function setModelCache(dir: string): Promise<void> {
-  // process.getBuiltinModule keeps webpack from analysing createRequire (Node ≥ 22.3).
-  const { createRequire } = process.getBuiltinModule("node:module") as typeof import("node:module");
-  const req = createRequire(path.join(process.cwd(), "package.json"));
-  const fromKokoro = createRequire(req.resolve("kokoro-js"));
-  const cjs = fromKokoro.resolve("@huggingface/transformers");
-  try {
-    (fromKokoro(cjs) as HfEnv).env.cacheDir = dir;
-  } catch {
-    /* ESM-only build */
-  }
-  const mjs = cjs.replace(/\.cjs$/, ".mjs");
-  if (existsSync(mjs)) {
-    const nodeImport = new Function("u", "return import(u)") as (u: string) => Promise<unknown>; // real Node import()
-    ((await nodeImport(pathToFileURL(mjs).href)) as HfEnv).env.cacheDir = dir;
-  }
+async function setModelCache(dir: string): Promise<boolean> {
+  const nm = path.join(process.cwd(), "node_modules");
+  const candidates = [
+    path.join(nm, "kokoro-js", "node_modules", "@huggingface", "transformers", "dist", "transformers.node.mjs"),
+    path.join(nm, "@huggingface", "transformers", "dist", "transformers.node.mjs"),
+  ];
+  const file = candidates.find((f) => existsSync(f));
+  if (!file) return false;
+  const nodeImport = new Function("u", "return import(u)") as (u: string) => Promise<unknown>; // real Node import()
+  ((await nodeImport(pathToFileURL(file).href)) as HfEnv).env.cacheDir = dir;
+  return true;
 }
 
 let loading: Promise<Kokoro> | null = null;
 export function loadKokoro(): Promise<Kokoro> {
   loading ??= (async () => {
     mkdirSync(modelDir(), { recursive: true });
-    await setModelCache(modelDir()).catch(() => {});
+    const ok = await setModelCache(modelDir()).catch(() => false);
+    if (!ok) console.info("[tts] could not point the model cache at TTS_MODEL_DIR; using the library default");
     const { KokoroTTS } = (await import("kokoro-js")) as unknown as { KokoroTTS: { from_pretrained: (id: string, o: object) => Promise<Kokoro> } };
     return KokoroTTS.from_pretrained(MODEL_ID, { dtype: "q8", device: "cpu" });
   })().catch((e) => {
     loading = null;
-    // A download cut off half-way leaves a truncated model file that would fail forever: remove it so
-    // the next request downloads it again.
-    if (/protobuf|parsing|invalid/i.test(String(e))) {
+    // A download cut off half-way leaves a truncated model file that would fail forever: remove exactly
+    // that file (named in the error) so the next request downloads it again.
+    const bad = /Load model from (.+?\.onnx) failed/.exec(String(e))?.[1];
+    if (bad && /protobuf|parsing/i.test(String(e))) {
       try {
-        rmSync(path.join(modelDir(), MODEL_ID), { recursive: true, force: true });
+        rmSync(bad, { force: true });
       } catch {
         /* ignore */
       }
