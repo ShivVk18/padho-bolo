@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["sharp", "onnxruntime-node", "kokoro-js", "phonemizer"],
   // The TTS route loads the voice files from disk; ship them with the standalone server.
   // kokoro-js reads its English voice from its own package folder.
-  outputFileTracingIncludes: { "/api/tts": ["./tts-voices/**/*", "./node_modules/kokoro-js/voices/af_heart.bin"] },
+  outputFileTracingIncludes: { "/api/tts": ["./tts-voices/**/*", "./tts-worker.mjs", "./node_modules/kokoro-js/voices/af_heart.bin"] },
   webpack(config, { isServer }) {
     config.resolve.alias = {
       ...config.resolve.alias,
