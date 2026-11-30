@@ -87,13 +87,9 @@ export function useBlocker(shouldBlock: BlockerFunction): Blocker {
             state: "blocked",
             proceed: () => {
               setPending(null);
-              // the page turns its guard off before proceeding; never re-block this navigation
-              const restore = suspendBlocker(id);
-              try {
-                pending.go();
-              } finally {
-                setTimeout(restore, 0);
-              }
+              // never re-block this navigation: the blocker returns once the URL has changed
+              suspendBlocker(id);
+              pending.go();
             },
             reset: () => setPending(null),
           }
@@ -109,6 +105,11 @@ export function NavigationTracker() {
   useEffect(() => {
     installPopGuard();
     track(pathname, search);
+    // Location state belongs to one visit: forget it when leaving that URL.
+    return () => {
+      stateByUrl.delete(pathname + search);
+      stateByUrl.delete(pathname);
+    };
   }, [pathname, search]);
   return null;
 }

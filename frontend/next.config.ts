@@ -48,7 +48,7 @@ const nextConfig: NextConfig = {
       { source: "/progress", destination: "/dashboard", permanent: false },
       { source: "/consent", destination: "/welcome", permanent: false },
       // Old demo links (`/?demo=1`) go straight into the app demo (the query is carried over).
-      { source: "/", has: [{ type: "query", key: "demo" }], destination: "/home", permanent: false },
+      { source: "/", has: [{ type: "query", key: "demo", value: "(?!0$|false$).+" }], destination: "/home", permanent: false },
     ];
   },
   async rewrites() {

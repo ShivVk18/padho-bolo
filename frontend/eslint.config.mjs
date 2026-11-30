@@ -13,7 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // generated: E2E builds, the Serwist service worker, Playwright output
-    ".next-e2e*/**",
+    ".next-*/**",
     "public/sw.js",
     "public/swe-worker-*.js",
     "test-results/**",

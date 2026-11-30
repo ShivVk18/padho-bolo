@@ -14,7 +14,9 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-const isApi = ({ url, sameOrigin }: { url: URL; sameOrigin: boolean }) => sameOrigin && url.pathname.startsWith("/api/");
+// The FastAPI backend, same origin (`/`) or another host (NEXT_PUBLIC_API_URL=http://…): always live,
+// never from a cache (stale /health would hide an outage; cached data would ignore who is logged in).
+const isApi = ({ url }: { url: URL }) => url.pathname.startsWith("/api/") || url.pathname === "/api";
 const isModelHost = ({ url }: { url: URL }) => /(^|\.)huggingface\.co$|(^|\.)hf\.co$|cdn\.jsdelivr\.net$/.test(url.hostname);
 
 const serwist = new Serwist({

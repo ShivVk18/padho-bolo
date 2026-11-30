@@ -11,17 +11,17 @@ version is tagged `vite-final`.
 | Routing | React Router data router (`src/router.tsx`) | File routes: `src/app/(marketing)/**` and `src/app/(app)/**` |
 | Router API in screens | `react-router-dom` | `@/lib/router`: the same `Link`, `NavLink`, `Navigate`, `useNavigate`, `useLocation`, `useParams` and `useBlocker`, built on `next/navigation` |
 | Back guard ("पढ़ना रोकें?") | data-router blocker | `lib/navGuard.ts`. Installed from `src/instrumentation-client.ts` (before hydration) so it sees browser/hardware back before Next.js does |
-| "Has in-app history?" | `history.state.idx` | a URL stack in `sessionStorage` (`padho-bolo:nav-stack`) |
+| "Has in-app history?" | `history.state.idx` | a URL stack in `sessionStorage` (`padho-bolo:nav-stack`), reset on every fresh page load except a reload |
 | `navigate(to, { state })` | kept in history | kept in memory for that URL. Lost on a full reload; every screen already refetches by id |
 | Landing `/` | lazy client chunk inside the app shell | Server Component, statically generated. The navbar menu and the motion are small client islands; the hero text animates in CSS |
 | App screens | client-rendered | client-rendered. `AppFrame` is loaded with `next/dynamic({ ssr: false })`, so IndexedDB, speech, workers and `localStorage` never run on the server |
 | Backend URL | `VITE_API_URL` (default same-origin `/api`) | `NEXT_PUBLIC_API_URL`: empty = Browser mode with no requests; `/` = same origin (with `BACKEND_URL` rewrites, incl. the WebSocket); a URL = called directly |
 | Fonts | `@fontsource/*` | `next/font/google` (Baloo 2, Noto Sans Devanagari), exposed as CSS variables |
 | Images | `<img>` | `next/image` on the landing page (priority on the hero only) |
-| PWA | `vite-plugin-pwa` | Metadata API manifest (`app/manifest.ts`) + Serwist (`app/sw.ts`). `/api` and model downloads are never cached |
-| Error boundary | route `errorElement` | `app/(app)/error.tsx` (same owl screen) |
+| PWA | `vite-plugin-pwa` | Metadata API manifest (`app/manifest.ts`) + Serwist (`app/sw.ts`). Backend calls (`/api/*` on any origin) and model downloads are never cached |
+| Error boundary | route `errorElement` | `app/(app)/error.tsx` (same owl screen) + `app/global-error.tsx` for crashes in the frame itself |
 | 404 | `*` route | `app/not-found.tsx` (same owl screen inside the app shell) |
-| Redirects | `<Navigate>` routes | `next.config.ts`: `/about → /`, `/progress → /dashboard`, `/consent → /welcome`, `/?demo=1 → /home?demo=1` |
+| Redirects | `<Navigate>` routes | `next.config.ts`: `/about → /`, `/progress → /dashboard`, `/consent → /welcome`, `/?demo=1 → /home?demo=1` (not `demo=0`/`false`) |
 | Lint | oxlint | ESLint (`eslint-config-next`) |
 | Unit tests | Vitest | Vitest, unchanged (in tests `@/lib/router` is aliased to `src/test/router-adapter.tsx`, i.e. plain react-router) |
 | E2E | Playwright against `vite` dev + proxy | Playwright against `next build && next start`: a backend project (ASR_MOCK) and a Browser-mode project |
@@ -65,7 +65,8 @@ Status at the end of the migration. ✅ verified · ⚠️ verified with a cavea
 | ✅ | `/` renders server-side with no app shell; CTAs and anchor links work; `/about` → `/` | static prerender in `next build`; E2E 07 |
 | ✅ | `/start` routes first-time and returning users (register / welcome / setup / home) | E2E 07, Browser-mode E2E |
 | ✅ | Sidebar (desktop), icon rail (tablet), bottom nav (phone); back buttons and browser back; refresh on every route | E2E 01, 02, 06; screenshots at 360, 1280 and 2560 px |
-| ✅ | "पढ़ना रोकें?" on browser back, the top-bar back and sidebar links while recording | E2E 08 (real Next.js router) + unit tests |
+| ✅ | "पढ़ना रोकें?" on browser back/forward, the top-bar back and sidebar links while recording; "हाँ" always leaves (also with slow history traversal) | E2E 08 (real Next.js router, 5 specs) + unit tests |
+| ✅ | The top-bar back never leaves the app (fresh page loads start a new in-app history; a reload keeps it) | E2E 08 |
 | ⚠️ | Browser mode on a Vercel-like build (no env vars): IndexedDB data, bundled stories, zero `/api` requests; in-browser Whisper worker starts and downloads the model | Browser-mode E2E; the Whisper worker was checked manually (model download starts, no errors). A full in-browser transcription was not run in CI (250 MB model) |
 | ✅ | Backend mode: WebSocket live highlighting, final score from FastAPI, offline fallback | E2E 01, 03, 05 (ASR_MOCK) through Next.js rewrites |
 | ✅ | `?demo=1` with no backend and no mic | E2E 04, Browser-mode E2E |
@@ -86,4 +87,7 @@ Status at the end of the migration. ✅ verified · ⚠️ verified with a cavea
   rebuild (same as `VITE_API_URL` before).
 - With no backend configured, the app never contacts `/api`. The Vite build tried same-origin
   `/api` first and fell back after it failed.
+- `docker compose up` builds the web app with `NEXT_PUBLIC_API_URL=http://localhost:8000`, so the browser
+  calls the backend directly. That works on the host machine; for a phone or tablet on the LAN (or an
+  HTTPS tunnel) build with `NEXT_PUBLIC_API_URL=/ BACKEND_URL=http://backend:8000` (one origin, as nginx gave before).
 - GitHub Pages hosting is gone. Use Vercel, or Docker / the Hugging Face Space for full mode.
