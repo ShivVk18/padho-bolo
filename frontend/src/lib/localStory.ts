@@ -63,11 +63,12 @@ export async function createStory(child: Child, tries = 3): Promise<Passage> {
   const language = langOf(child);
   const level = cachedLevel(child.id, language) ?? 1;
   const targets = await targetsFor(child, language);
-  if (targets.length && (await aiAvailable())) {
+  // With no practice words yet, Gemini still writes a fresh story at the child's class and level.
+  if (await aiAvailable()) {
     const text = await aiStory({ grade: child.grade, level, language, targets });
     if (text) return save(child, language, level, text);
   }
-  if (!llmReady() || !targets.length) throw new Error("story_unavailable");
+  if (!llmReady()) throw new Error("story_unavailable");
   const [, max] = wordRange(child.grade, level);
   for (let i = 0; i < tries; i++) {
     const raw = await generate(STORY_SYSTEM, storyPrompt(child.grade, targets, language, level), Math.min(600, max * 6));

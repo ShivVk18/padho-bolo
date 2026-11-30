@@ -183,7 +183,7 @@ export function storyPrompt(grade: number, targets: string[], language: ReadingL
       `Write a NEW, ORIGINAL, very simple English story for a Class ${grade} child in India ` +
       "who is learning English as a second language.\n" +
       `- Length: between ${lo} and ${hi} words (aim for ${aim}).\n` +
-      `- It MUST use each of these exact words at least once: ${targets.join(", ")}\n` +
+      (targets.length ? `- It MUST use each of these exact words at least once: ${targets.join(", ")}\n` : "") +
       "- English letters only. No numbers, no title, no quotes, no lists, no Hindi.\n" +
       "- Use only these punctuation marks: . , ? ! and apostrophes in words like it's\n" +
       "- Short sentences, everyday words, Indian names and settings (home, market, school, " +
@@ -194,7 +194,7 @@ export function storyPrompt(grade: number, targets: string[], language: ReadingL
   return (
     `Write a NEW, ORIGINAL, very simple Hindi story for a Class ${grade} child in India.\n` +
     `- Length: between ${lo} and ${hi} words (aim for ${aim}).\n` +
-    `- It MUST use each of these exact words at least once: ${targets.join(", ")}\n` +
+    (targets.length ? `- It MUST use each of these exact words at least once: ${targets.join(", ")}\n` : "") +
     "- Devanagari script only. No English, no numbers, no title, no quotes, no lists.\n" +
     "- Use only these punctuation marks: । , ? !\n" +
     "- Short sentences, everyday words, a happy and kind story about family, animals, " +
