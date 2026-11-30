@@ -3,6 +3,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { Owl } from "@/components/decor";
 import { useI18n } from "@/i18n";
+import { Icon } from "@/components/Icon";
 
 export interface LevelPathProps {
   level: number;
@@ -34,7 +35,7 @@ export function LevelPath({ level, progress, compact = false }: LevelPathProps) 
     >
       {!compact && (
         <p className="font-heading text-xl font-semibold" aria-hidden="true">
-          🪨 {t("learn_levelOf", { n: lv })}
+          <Icon name="mountain" /> {t("learn_levelOf", { n: lv })}
         </p>
       )}
       <ol className="flex min-w-0 items-end justify-between gap-1" aria-hidden="true" style={{ paddingTop: compact ? owl * 0.7 : owl * 0.85 }}>

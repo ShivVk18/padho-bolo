@@ -5,6 +5,7 @@ import { NoVoiceNote, Pill } from "@/components/ui";
 import { useI18n } from "@/i18n";
 import { useApp } from "@/state/context";
 import { useBackGuardStore } from "./backGuardStore";
+import { Icon } from "@/components/Icon";
 
 /** Big spoken yes / no dialog (≥ 64 px buttons). Speaks `speak` when it opens. Escape = no. */
 export function ConfirmDialog({
@@ -66,10 +67,10 @@ export function ConfirmDialog({
         {children}
         <NoVoiceNote text={speak} />
         <div className="flex w-full gap-3">
-          <Pill data-confirm-no tone="soft" className="flex-1" onClick={onNo} icon={<span aria-hidden="true">✋</span>}>
+          <Pill data-confirm-no tone="soft" className="flex-1" onClick={onNo} icon={<span aria-hidden="true"><Icon name="hand" /></span>}>
             {noLabel ?? t("nav_no")}
           </Pill>
-          <Pill tone="danger" className="flex-1" onClick={onYes} disabled={busy} icon={<span aria-hidden="true">✓</span>}>
+          <Pill tone="danger" className="flex-1" onClick={onYes} disabled={busy} icon={<span aria-hidden="true"><Icon name="check" /></span>}>
             {yesLabel ?? t("nav_yes")}
           </Pill>
         </div>

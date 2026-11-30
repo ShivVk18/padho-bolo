@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 // /home — the child's home (Agent 3 logic; responsive web layout).
 // Phone: no top bar (the page header carries the avatar + connection pill), big round mic button.
 // Desktop: 8+4 hero + today's goal · 4+4+4 tiles · recent reading table.
@@ -25,6 +26,7 @@ import { readingLangOf } from "@/lib/service";
 import { useApp } from "@/state/context";
 import { useBrowserAI } from "@/lib/browserAI";
 import { createBrowserStory } from "@/lib/browserAI/story";
+import { Icon } from "@/components/Icon";
 
 function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -88,7 +90,7 @@ export default function Home() {
           </OwlSays>
           <div className="rounded-2xl bg-soft p-4">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-              <p className="font-heading text-base font-semibold text-muted">📖 {t("web_today_story")}</p>
+              <p className="font-heading text-base font-semibold text-muted"><Icon name="book" /> {t("web_today_story")}</p>
               {next.data && <LevelChip level={next.data.level ?? 1} />}
             </div>
             <p lang={next.data?.language ?? lang} className="line-clamp-2 font-reading text-xl leading-relaxed">
@@ -130,12 +132,12 @@ export default function Home() {
 
         {/* Today's goal */}
         <Card className="flex flex-col lg:col-span-4 lg:self-start" data-testid="today-goal">
-          <CardTitle icon="🎯">{t("web_goal_title")}</CardTitle>
+          <CardTitle icon={<Icon name="target" />}>{t("web_goal_title")}</CardTitle>
           <ul className="flex flex-col gap-3">
-            <GoalRow done={readToday} icon="📖" label={t("web_goal_story")} />
+            <GoalRow done={readToday} icon={<Icon name="book" />} label={t("web_goal_story")} />
             <GoalRow
               done={!practice.isPending && nWords === 0}
-              icon="⭐"
+              icon={<Icon name="star" />}
               label={nWords > 0 ? t("web_goal_words", { n: Math.min(3, nWords) }) : t("web_goal_no_words")}
             />
           </ul>
@@ -146,17 +148,17 @@ export default function Home() {
             className="mt-4 flex min-h-16 items-center gap-3 rounded-card bg-sunshine/60 p-4 font-heading text-xl font-semibold transition hover:brightness-95"
           >
             <span aria-hidden="true" className="text-3xl">
-              ⭐
+              <Icon name="star" />
             </span>
             <span className="flex-1">{plan}</span>
-            <span aria-hidden="true">➜</span>
+            <span aria-hidden="true"><Icon name="arrow" /></span>
           </Link>
         </Card>
       </div>
 
       <div className="grid gap-5 md:grid-cols-3 lg:gap-6">
         <StatTile
-          icon="⚡"
+          icon={<Icon name="zap" />}
           value={latest ? latest.cwpm : "—"}
           label={t("web_latest_wpm")}
           sub={t("web_wpm_unit")}
@@ -166,11 +168,11 @@ export default function Home() {
             <Sparkline values={week.map((a) => a.cwpm)} />
           </Link>
         </StatTile>
-        <StatTile icon="🔥" value={streak} label={t("web_streak")} sub={t("web_streak_unit")} testId="tile-streak">
+        <StatTile icon={<Icon name="flame" />} value={streak} label={t("web_streak")} sub={t("web_streak_unit")} testId="tile-streak">
           <p className="text-muted">{t("storiesCount", { n: week.length })}</p>
         </StatTile>
         <Card className="flex flex-col gap-3" data-testid="tile-level">
-          <CardTitle icon="🪜">{t("web_level")}</CardTitle>
+          <CardTitle icon={<Icon name="steps" />}>{t("web_level")}</CardTitle>
           {info ? <LevelPath level={info.level} progress={info.progress_to_next} compact /> : <p className="text-muted">—</p>}
         </Card>
       </div>
@@ -179,7 +181,7 @@ export default function Home() {
 
       {mode === "browser" && (
         <p className="text-center text-sm text-muted">
-          <span aria-hidden="true">💻</span> {t("savedOnPhone")}
+          <span aria-hidden="true"><Icon name="laptop" /></span> {t("savedOnPhone")}
         </p>
       )}
     </PageContainer>
@@ -212,12 +214,12 @@ function AIStoryButton() {
       className="inline-flex min-h-14 items-center gap-2 self-start rounded-full border-2 border-periwinkle bg-[#EEF0FF] px-6 font-heading text-lg font-semibold hover:brightness-95 disabled:opacity-60"
       data-testid="ai-story"
     >
-      <span aria-hidden="true">✨</span> {busy ? t("ai_writing") : t("ai_new_story")}
+      <span aria-hidden="true"><Icon name="sparkles" /></span> {busy ? t("ai_writing") : t("ai_new_story")}
     </button>
   );
 }
 
-function GoalRow({ done, icon, label }: { done: boolean; icon: string; label: string }) {
+function GoalRow({ done, icon, label }: { done: boolean; icon: ReactNode; label: string }) {
   const { t } = useI18n();
   return (
     <li className={cx("flex min-h-14 items-center gap-3 rounded-2xl px-3", done ? "bg-[#DCFCE7]" : "bg-soft")}>
@@ -270,7 +272,7 @@ function RecentReading() {
 
   return (
     <Card data-testid="home-recent">
-      <CardTitle icon="🕘">{t("web_recent")}</CardTitle>
+      <CardTitle icon={<Icon name="history" />}>{t("web_recent")}</CardTitle>
       {rows.length === 0 ? (
         <p className="text-muted">{t("web_no_attempts")}</p>
       ) : (

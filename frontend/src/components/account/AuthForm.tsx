@@ -10,6 +10,7 @@ import { useI18n } from "@/i18n";
 import { api, ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 const field =
   "min-h-14 w-full rounded-2xl border-2 border-soft bg-cream px-4 font-heading text-xl outline-none transition focus-visible:border-periwinkle";
@@ -94,7 +95,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
 
         {offline && (
           <div role="note" className="flex flex-col gap-3 rounded-2xl bg-band-yellow p-4">
-            <p className="font-heading text-lg">📡 {t("acc_offline")}</p>
+            <p className="font-heading text-lg"><Icon name="offline" /> {t("acc_offline")}</p>
             <Pill tone="soft" onClick={() => navigate("/welcome")}>
               {t("acc_offline_local")}
             </Pill>
@@ -165,9 +166,9 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
             {register ? t("acc_go_login") : t("acc_go_register")}
           </Link>
         </p>
-        <p className="text-center text-sm text-muted">🔒 {t("acc_privacy")}</p>
+        <p className="text-center text-sm text-muted"><Icon name="lock" /> {t("acc_privacy")}</p>
         <Link to="/home?demo=1" className="text-center text-base text-muted underline underline-offset-4">
-          🎬 {t("acc_demo")}
+          <Icon name="demo" /> {t("acc_demo")}
         </Link>
       </Card>
     </PageContainer>

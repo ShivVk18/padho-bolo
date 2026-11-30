@@ -12,6 +12,7 @@ import { useI18n } from "@/i18n";
 import { cx } from "@/lib/cx";
 import { speaker } from "@/lib/tts";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 type MicState = "idle" | "listening" | "ok" | "denied" | "none";
 const SPEECH_RMS = 0.04;
@@ -123,7 +124,7 @@ export default function Onboarding() {
       {step === 0 && (
         <Card className="flex flex-col items-center gap-5 text-center" data-testid="onb-mic">
           <Owl mood={mic.state === "ok" ? "happy" : mic.state === "listening" ? "listening" : "idle"} size={130} />
-          <h2 className="font-heading text-2xl font-bold">🎤 {t("onb_mic_title")}</h2>
+          <h2 className="font-heading text-2xl font-bold"><Icon name="mic" /> {t("onb_mic_title")}</h2>
           {mic.state === "idle" && (
             <Pill onClick={() => void mic.start()} icon={<MicIcon size={28} />}>
               {t("onb_mic_start")}
@@ -141,7 +142,7 @@ export default function Onboarding() {
           )}
           {mic.state === "ok" && (
             <p role="status" className="rounded-2xl bg-band-green px-5 py-3 font-heading text-xl" data-testid="mic-ok">
-              ✓ {t("onb_mic_ok")}
+              <Icon name="check" /> {t("onb_mic_ok")}
             </p>
           )}
           {(mic.state === "denied" || mic.state === "none") && (
@@ -151,7 +152,7 @@ export default function Onboarding() {
           )}
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
             {mic.state === "ok" ? (
-              <Pill onClick={next} icon={<span aria-hidden="true">➜</span>}>
+              <Pill onClick={next} icon={<span aria-hidden="true"><Icon name="arrow" /></span>}>
                 {t("onb_next")}
               </Pill>
             ) : (
@@ -187,7 +188,7 @@ export default function Onboarding() {
             ))}
           </ol>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Pill onClick={next} icon={<span aria-hidden="true">➜</span>}>
+            <Pill onClick={next} icon={<span aria-hidden="true"><Icon name="arrow" /></span>}>
               {t("onb_next")}
             </Pill>
             <ListenButton text={speak} />
@@ -198,12 +199,12 @@ export default function Onboarding() {
       {step === 2 && (
         <Card className="flex flex-col items-center gap-5 text-center" data-testid="onb-done">
           <Owl mood="happy" size={150} />
-          <h2 className="font-heading text-3xl font-bold">🎉 {t("onb_done_title")}</h2>
+          <h2 className="font-heading text-3xl font-bold"><Icon name="party" /> {t("onb_done_title")}</h2>
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
-            <Pill onClick={story.start} disabled={story.busy} icon={<span aria-hidden="true">📖</span>}>
+            <Pill onClick={story.start} disabled={story.busy} icon={<span aria-hidden="true"><Icon name="book" /></span>}>
               {t("onb_first_story")}
             </Pill>
-            <Pill tone="soft" onClick={() => navigate("/home", { replace: true })} icon={<span aria-hidden="true">🏠</span>}>
+            <Pill tone="soft" onClick={() => navigate("/home", { replace: true })} icon={<span aria-hidden="true"><Icon name="home" /></span>}>
               {t("onb_home")}
             </Pill>
           </div>

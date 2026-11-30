@@ -23,6 +23,7 @@ import { tokenise } from "@/lib/scoring";
 import { speaker } from "@/lib/tts";
 import type { ListenError } from "@/lib/webspeech";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 type Phase = "idle" | "preparing" | "countdown" | "recording";
 
@@ -220,7 +221,7 @@ export default function Read() {
         </p>
         {recording && (
           <p className="font-heading text-lg text-muted" aria-label={t("live_elapsed", { time: formatElapsed(elapsed) })}>
-            ⏱ {formatElapsed(elapsed)}
+            <Icon name="timer" /> {formatElapsed(elapsed)}
           </p>
         )}
       </div>

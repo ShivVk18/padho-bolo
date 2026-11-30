@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useI18n } from "@/i18n";
+import { Icon } from "@/components/Icon";
 import { NAV_ITEMS } from "./navItems";
 
 const TABS = NAV_ITEMS.filter((i) => i.tab);
@@ -30,9 +31,9 @@ export function BottomNav() {
                 <>
                   <span
                     aria-hidden="true"
-                    className={`flex h-9 w-12 items-center justify-center rounded-full text-2xl ${isActive ? "bg-primary" : ""}`}
+                    className={`flex h-9 w-12 items-center justify-center rounded-full ${isActive ? "bg-primary text-on-primary" : ""}`}
                   >
-                    {tab.icon}
+                    <Icon name={tab.icon} size={22} />
                   </span>
                   <span>{t(tab.label)}</span>
                 </>

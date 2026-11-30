@@ -19,6 +19,7 @@ import { useLearnPractice } from "@/lib/practiceQueries";
 import { invalidateAfterAttempt } from "@/lib/queryKeys";
 import { readingLangOf } from "@/lib/service";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 export default function Practice({ checker: checkerOverride }: { checker?: PracticeChecker } = {}) {
   const { t } = useI18n();
@@ -96,7 +97,7 @@ export default function Practice({ checker: checkerOverride }: { checker?: Pract
           subtitle={t("web_empty_sub", { name: child.name })}
           actions={
             <>
-              <Pill onClick={story.start} disabled={story.busy} icon={<span aria-hidden="true">📖</span>}>
+              <Pill onClick={story.start} disabled={story.busy} icon={<span aria-hidden="true"><Icon name="book" /></span>}>
                 {t("learn_readStory")}
               </Pill>
               <ListenButton text={speak} />
@@ -124,7 +125,7 @@ export default function Practice({ checker: checkerOverride }: { checker?: Pract
       <NoVoiceNote text={speak} />
       {checker.kind === "browser" && (
         <p role="note" className="rounded-card bg-soft px-4 py-3 text-center text-sm">
-          📱 {t("learn_offlineNote")}
+          <Icon name="laptop" /> {t("learn_offlineNote")}
         </p>
       )}
       <PracticeSession
@@ -152,12 +153,12 @@ function MasteredCard() {
   const words = (q.data?.difficult_words ?? []).filter((w) => w.mastered).map((w) => w.word);
   return (
     <Card data-testid="mastered-words">
-      <CardTitle icon="🏅">{t("web_mastered")}</CardTitle>
+      <CardTitle icon={<Icon name="medal" />}>{t("web_mastered")}</CardTitle>
       {words.length ? (
         <ul className="flex flex-wrap gap-2">
           {words.map((w) => (
             <li key={w} className="rounded-full bg-[#DCFCE7] px-4 py-1.5 font-heading text-lg font-semibold text-ink shadow-[inset_0_0_0_2px_#15803D]">
-              <span aria-hidden="true">✓</span> {w}
+              <span aria-hidden="true"><Icon name="check" /></span> {w}
             </li>
           ))}
         </ul>
@@ -176,7 +177,7 @@ function NextSuggestion({ onRead, busy }: { onRead: () => void; busy: boolean })
   const p = q.data;
   return (
     <Card data-testid="next-suggestion">
-      <CardTitle icon="📖" action={p ? <LevelChip level={p.level ?? 1} /> : undefined}>
+      <CardTitle icon={<Icon name="book" />} action={p ? <LevelChip level={p.level ?? 1} /> : undefined}>
         {t("web_next_suggest")}
       </CardTitle>
       <p lang={p?.language ?? "hi"} className="line-clamp-2 font-reading text-lg leading-relaxed">
@@ -188,7 +189,7 @@ function NextSuggestion({ onRead, busy }: { onRead: () => void; busy: boolean })
         disabled={busy || !p}
         className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-full font-heading text-lg font-semibold text-[#92400E] underline-offset-4 hover:underline disabled:opacity-50"
       >
-        {t("web_read_link")} <span aria-hidden="true">➜</span>
+        {t("web_read_link")} <span aria-hidden="true"><Icon name="arrow" /></span>
       </button>
     </Card>
   );

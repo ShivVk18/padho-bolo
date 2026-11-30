@@ -12,6 +12,7 @@ import { CalendarCard, ErrorDonut, RecentCard, SpeedCard, SummaryCard } from "./
 import { HEALTH_BG, HEALTH_OWL } from "./format";
 import { HealthRing } from "./HealthRing";
 import { DifficultWords, KpiGrid, NextSteps } from "./Parts";
+import { Icon } from "@/components/Icon";
 
 /** Reading-health card: big ring + owl mood + spoken summary + level path. */
 export function DashboardHeader({ data }: { data: DashboardData }) {
@@ -48,7 +49,7 @@ export function DashboardEmpty({ name, onStart, busy }: { name: string; onStart:
         {t("dash_empty_speak", { name })}
       </OwlSays>
       <h2 className="font-heading text-2xl font-bold">{t("dash_empty_title")}</h2>
-      <Pill className="w-full py-4 text-2xl md:w-auto" disabled={busy} onClick={onStart} icon={<span aria-hidden="true">📖</span>}>
+      <Pill className="w-full py-4 text-2xl md:w-auto" disabled={busy} onClick={onStart} icon={<span aria-hidden="true"><Icon name="book" /></span>}>
         {t("dash_empty_cta")}
       </Pill>
     </section>
@@ -167,7 +168,7 @@ function LevelPathInline({ level, progress }: { level: number; progress: number 
   const { t } = useI18n();
   return (
     <span>
-      ⭐ {t("dash_level", { n: level })} · {Math.round(progress * 100)}%
+      <Icon name="star" /> {t("dash_level", { n: level })} · {Math.round(progress * 100)}%
     </span>
   );
 }

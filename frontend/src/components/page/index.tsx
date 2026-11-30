@@ -7,6 +7,7 @@ import { cx } from "@/lib/cx";
 import { useI18n } from "@/i18n";
 import { speaker } from "@/lib/tts";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 
 /** Centred content column. `narrow` for forms / single-card screens (max 640px), else max 1200px. */
@@ -255,7 +256,7 @@ export function LevelChip({ level }: { level: number }) {
   const { t } = useI18n();
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF0FF] px-3 py-1 text-sm font-semibold text-ink">
-      <span aria-hidden="true">⭐</span> {t("web_level_chip", { n: level })}
+      <span aria-hidden="true"><Icon name="star" /></span> {t("web_level_chip", { n: level })}
     </span>
   );
 }

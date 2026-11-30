@@ -4,6 +4,7 @@ import { NoVoiceNote, Pill } from "@/components/ui";
 import { ListenButton } from "@/components/page";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
+import { Icon } from "@/components/Icon";
 
 /** Friendly full-screen owl with one big "घर जाएँ" button. Used by the 404 page and error boundaries. */
 export function OwlHomeScreen({ title, speak, testId }: { title: string; speak: string; testId: string }) {
@@ -19,7 +20,7 @@ export function OwlHomeScreen({ title, speak, testId }: { title: string; speak: 
       <NoVoiceNote text={speak} />
       <div className="flex w-full items-center gap-3">
         <ListenButton text={speak} />
-        <Pill className="min-h-20 flex-1 text-2xl" onClick={() => navigate("/home", { replace: true })} icon={<span aria-hidden="true">🏠</span>}>
+        <Pill className="min-h-20 flex-1 text-2xl" onClick={() => navigate("/home", { replace: true })} icon={<span aria-hidden="true"><Icon name="home" /></span>}>
           {t("nav_go_home")}
         </Pill>
       </div>

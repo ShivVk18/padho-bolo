@@ -3,6 +3,7 @@ import { disable, enable, MODEL_SIZE_MB, useBrowserAI, type Task } from "@/lib/b
 import { Pill } from "@/components/ui";
 import { useI18n, type MessageKey } from "@/i18n";
 import { cx } from "@/lib/cx";
+import { Icon } from "@/components/Icon";
 
 const ROWS: { task: Task; icon: string; title: MessageKey; body: MessageKey }[] = [
   { task: "asr", icon: "🎧", title: "ai_asr_title", body: "ai_asr_body" },
@@ -15,7 +16,7 @@ export function BrowserAICard() {
   return (
     <section className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card md:p-6" data-testid="browser-ai">
       <div>
-        <h2 className="font-heading text-xl font-semibold">🧠 {t("ai_title")}</h2>
+        <h2 className="font-heading text-xl font-semibold"><Icon name="brain" /> {t("ai_title")}</h2>
         <p className="text-sm text-muted">{t("ai_sub")}</p>
       </div>
       {ROWS.map((r) => {
@@ -64,7 +65,7 @@ export function BrowserAICard() {
           </div>
         );
       })}
-      <p className="text-sm text-muted">🔒 {t("ai_privacy")}</p>
+      <p className="text-sm text-muted"><Icon name="lock" /> {t("ai_privacy")}</p>
     </section>
   );
 }

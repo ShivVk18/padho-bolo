@@ -10,6 +10,7 @@ import { useI18n } from "@/i18n";
 import { levelUpSeen, markLevelUpSeen } from "@/lib/practice";
 import { speaker } from "@/lib/tts";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 export interface LevelUpCelebrationProps {
   childName: string;
@@ -65,10 +66,10 @@ export function LevelUpCelebration({ childName, level, attemptId, onDone }: Leve
           {level}
         </p>
         <h2 id="levelup-title" className="max-w-md font-heading text-3xl font-bold leading-snug">
-          🎉 {message}
+          <Icon name="party" /> {message}
         </h2>
       </motion.div>
-      <Pill autoFocus onClick={close} className="min-w-56" icon={<span aria-hidden="true">➜</span>}>
+      <Pill autoFocus onClick={close} className="min-w-56" icon={<span aria-hidden="true"><Icon name="arrow" /></span>}>
         {t("learn_levelUpDone")}
       </Pill>
     </div>

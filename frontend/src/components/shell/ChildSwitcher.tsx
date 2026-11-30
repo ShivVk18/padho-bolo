@@ -5,6 +5,7 @@ import { Avatar } from "@/components/avatars/Avatar";
 import { cx } from "@/lib/cx";
 import { useI18n } from "@/i18n";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 export function ChildSwitcher() {
   const { t } = useI18n();
@@ -74,7 +75,7 @@ export function ChildSwitcher() {
             >
               <Avatar id={c.avatar} size={36} />
               <span className="flex-1 truncate">{c.name}</span>
-              {c.id === child.id && <span aria-hidden="true">✓</span>}
+              {c.id === child.id && <span aria-hidden="true"><Icon name="check" /></span>}
             </button>
           ))}
           <Link
@@ -83,7 +84,7 @@ export function ChildSwitcher() {
             onClick={() => setOpen(false)}
             className="mt-1 flex min-h-12 items-center gap-2 rounded-2xl border-t border-soft px-3 font-heading text-base text-[#92400E] hover:bg-soft"
           >
-            <span aria-hidden="true">👥</span> {t("web_manage_children")}
+            <span aria-hidden="true"><Icon name="users" /></span> {t("web_manage_children")}
           </Link>
         </div>
       )}

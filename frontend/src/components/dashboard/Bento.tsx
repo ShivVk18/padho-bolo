@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n";
 import { cx } from "@/lib/cx";
 import { HEALTH_LABEL, pct, shortDate } from "./format";
 import { HealthRing } from "./HealthRing";
+import { Icon } from "@/components/Icon";
 
 /** Visually hidden data table so screen readers get every number behind a chart. */
 function SrTable({ caption, rows }: { caption: string; rows: [string, string | number][] }) {
@@ -43,7 +44,7 @@ export function SpeedCard({ data }: { data: DashboardData }) {
     <section className={cx(card, "flex flex-col gap-3")} data-testid="chart-cwpm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-heading text-lg font-semibold text-muted">⚡ {t("web_speed_title")}</h2>
+          <h2 className="font-heading text-lg font-semibold text-muted"><Icon name="zap" /> {t("web_speed_title")}</h2>
           <p className="mt-1 flex flex-wrap items-baseline gap-3">
             <span className="font-heading text-5xl font-bold leading-none">{latest ?? "—"}</span>
             <span className="text-muted">{t("web_wpm_unit")}</span>
@@ -61,7 +62,7 @@ export function SpeedCard({ data }: { data: DashboardData }) {
           </p>
         </div>
         <p className="rounded-full bg-band-green px-3 py-1 text-sm font-semibold">
-          🎯 {lang === "hi" ? data.benchmark.label_hi : data.benchmark.label_en}
+          <Icon name="target" /> {lang === "hi" ? data.benchmark.label_hi : data.benchmark.label_en}
         </p>
       </div>
       <div role="img" aria-label={summary} className="h-56 md:h-64">
@@ -104,7 +105,7 @@ export function CalendarCard({ data }: { data: DashboardData }) {
   return (
     <section className={cx(card, "flex flex-col gap-4")} data-testid="calendar-card">
       <div className="flex items-center justify-between">
-        <h2 className="font-heading text-lg font-semibold">📅 {month}</h2>
+        <h2 className="font-heading text-lg font-semibold"><Icon name="calendar" /> {month}</h2>
         <span className="rounded-full bg-soft px-3 py-1 text-sm">{t("web_days_read", { n: active })}</span>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center text-xs text-muted" aria-hidden="true">
@@ -134,7 +135,7 @@ export function CalendarCard({ data }: { data: DashboardData }) {
       <SrTable caption={month} rows={days.map((d) => [d.date, d.attempts])} />
       <div className="mt-auto flex items-center gap-3 rounded-2xl bg-soft p-3">
         <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-xl">
-          🔥
+          <Icon name="flame" />
         </span>
         <p className="font-heading text-3xl font-bold leading-none">{data.kpis.streak_days}</p>
         <p className="text-sm text-muted">{t("web_streak")} · {t("web_minutes", { n: data.kpis.minutes_read_7d })}</p>
@@ -151,7 +152,7 @@ export function SummaryCard({ data }: { data: DashboardData }) {
   return (
     <section className={cx(card, "flex flex-col gap-4")} data-testid="dashboard-header">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-heading text-lg font-semibold">✨ {t("web_summary_title")}</h2>
+        <h2 className="font-heading text-lg font-semibold"><Icon name="sparkles" /> {t("web_summary_title")}</h2>
         <ListenButton text={summary} variant="icon" label={t("dash_listen_summary")} />
       </div>
       <p className="font-heading text-lg leading-snug" data-testid="health-summary">
@@ -167,7 +168,7 @@ export function SummaryCard({ data }: { data: DashboardData }) {
             <p className="font-heading text-lg font-bold">{t(HEALTH_LABEL[rh.status])}</p>
           </div>
           <div className="flex-1 rounded-2xl bg-soft p-3">
-            <p className="text-xs text-muted">🏅 {t("dash_kpi_mastered")}</p>
+            <p className="text-xs text-muted"><Icon name="medal" /> {t("dash_kpi_mastered")}</p>
             <p className="font-heading text-2xl font-bold">{data.kpis.words_mastered}</p>
           </div>
         </div>
@@ -192,7 +193,7 @@ export function ErrorDonut({ data }: { data: DashboardData }) {
   const insight = total === 0 ? t("web_mix_none") : t("web_mix_top", { kind: t(top.label) });
   return (
     <section className={cx(card, "flex flex-col gap-3")} data-testid="error-mix">
-      <h2 className="font-heading text-lg font-semibold">🧩 {t("web_mix_title")}</h2>
+      <h2 className="font-heading text-lg font-semibold"><Icon name="puzzle" /> {t("web_mix_title")}</h2>
       <div className="flex items-center gap-4">
         <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`${insight} ${rows.map((r) => `${t(r.label)} ${r.value}`).join(", ")}`}>
           <ResponsiveContainer width="100%" height="100%">
@@ -231,7 +232,7 @@ export function ErrorDonut({ data }: { data: DashboardData }) {
         </ul>
       </div>
       <SrTable caption={t("web_mix_title")} rows={rows.map((r) => [t(r.label), r.value])} />
-      <p className="mt-auto rounded-2xl bg-soft px-3 py-2 text-sm">💡 {insight}</p>
+      <p className="mt-auto rounded-2xl bg-soft px-3 py-2 text-sm"><Icon name="idea" /> {insight}</p>
     </section>
   );
 }
@@ -244,7 +245,7 @@ export function RecentCard({ data }: { data: DashboardData }) {
   const on = acc === null ? 0 : Math.round((acc / 100) * segments);
   return (
     <section className={cx(card, "flex flex-col gap-3")} data-testid="recent-attempts">
-      <h2 className="font-heading text-lg font-semibold">🕘 {t("web_recent")}</h2>
+      <h2 className="font-heading text-lg font-semibold"><Icon name="history" /> {t("web_recent")}</h2>
       <div className="flex items-center gap-3 rounded-2xl bg-soft px-3 py-2" role="img" aria-label={`${t("dash_kpi_accuracy")}: ${acc ?? "—"}%`}>
         <span className="text-sm text-muted">{t("web_accuracy")}</span>
         <span className="flex flex-1 gap-[3px]" aria-hidden="true">

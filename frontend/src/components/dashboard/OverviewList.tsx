@@ -17,6 +17,7 @@ import {
   type OverviewFilter,
   type OverviewSort,
 } from "./format";
+import { Icon } from "@/components/Icon";
 
 const SORTS: { id: OverviewSort; key: "dash_sort_health" | "dash_sort_name" | "dash_sort_wpm" | "dash_sort_recent" }[] = [
   { id: "health", key: "dash_sort_health" },
@@ -31,7 +32,7 @@ export function HealthChip({ status }: { status: OverviewChild["health_status"] 
   if (!status)
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-soft px-3 py-1 text-sm font-semibold" data-status="new">
-        ✨ {t("dash_status_new")}
+        <Icon name="sparkles" /> {t("dash_status_new")}
       </span>
     );
   return (
@@ -61,7 +62,7 @@ export function OverviewList({ rows, onOpen }: { rows: OverviewChild[]; onOpen: 
       <div className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <label className="flex flex-1 items-center gap-3 font-heading text-lg">
-          <span aria-hidden="true">🔍</span>
+          <span aria-hidden="true"><Icon name="search" /></span>
           <span className="sr-only">{t("web_search")}</span>
           <input
             type="search"
@@ -223,7 +224,7 @@ function OverviewTable({
                 </button>
               </td>
               <td className="px-3 py-2">{t("gradeLabel", { n: c.grade })}</td>
-              <td className="px-3 py-2">⭐ {c.level}</td>
+              <td className="px-3 py-2"><Icon name="star" /> {c.level}</td>
               <td className="px-3 py-2 text-right font-heading text-xl font-bold">{c.last_cwpm ?? "—"}</td>
               <td className="px-3 py-2 font-semibold" style={{ color: TREND_COLOR[c.trend] }} data-trend={c.trend}>
                 <span aria-hidden="true">{TREND_ARROW[c.trend]}</span> {t(TREND_LABEL[c.trend])}

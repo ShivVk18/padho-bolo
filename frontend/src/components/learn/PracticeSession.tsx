@@ -13,6 +13,7 @@ import { speakWord, type PracticeChecker, type WordAttempt, type WordCapture } f
 import { speaker } from "@/lib/tts";
 import { useApp } from "@/state/context";
 import { BigMicButton, ProgressDots } from "./BigMic";
+import { Icon } from "@/components/Icon";
 
 export interface PracticeSessionProps {
   words: string[];
@@ -101,11 +102,11 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
         </p>
         <p className="font-heading text-xl">{t("learn_doneSpeak", { n: s.words.length, m: stars })}</p>
         <div className="flex w-full flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
-          <Pill onClick={onReadStory} icon={<span aria-hidden="true">📖</span>}>
+          <Pill onClick={onReadStory} icon={<span aria-hidden="true"><Icon name="book" /></span>}>
             {t("learn_readStory")}
           </Pill>
           <ListenButton text={t("learn_doneSpeak", { n: s.words.length, m: stars })} />
-          <Pill tone="soft" onClick={onHome} icon={<span aria-hidden="true">🏠</span>}>
+          <Pill tone="soft" onClick={onHome} icon={<span aria-hidden="true"><Icon name="home" /></span>}>
             {t("learn_home")}
           </Pill>
         </div>
@@ -149,7 +150,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
           aria-label={`${t("learn_listenAgain")}: ${word}`}
           className="inline-flex min-h-12 items-center gap-2 rounded-full bg-soft px-5 font-heading text-lg disabled:opacity-50"
         >
-          <span aria-hidden="true">🔊</span> {t("learn_listenAgain")}
+          <span aria-hidden="true"><Icon name="speaker" /></span> {t("learn_listenAgain")}
         </button>
         {s.phase === "correct" && (
           <motion.span
@@ -160,7 +161,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
             transition={{ type: "spring", stiffness: 300, damping: 12 }}
             className="absolute -right-2 -top-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#15803D] text-5xl text-white shadow-card"
           >
-            ✓
+            <Icon name="check" />
           </motion.span>
         )}
       </motion.div>
@@ -170,7 +171,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
           <OwlSays mood="happy" size={100}>
             {t("learn_correct", { word })}
           </OwlSays>
-          <Pill tone="green" onClick={() => dispatch({ type: "next" })} className="w-full" icon={<span aria-hidden="true">➜</span>}>
+          <Pill tone="green" onClick={() => dispatch({ type: "next" })} className="w-full" icon={<span aria-hidden="true"><Icon name="arrow" /></span>}>
             {s.index + 1 >= s.words.length ? t("learn_finish") : t("learn_next")}
           </Pill>
         </>
@@ -181,7 +182,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
           <OwlSays mood="idle" size={100}>
             {t("learn_moveOn")}
           </OwlSays>
-          <Pill onClick={() => dispatch({ type: "next" })} className="w-full" icon={<span aria-hidden="true">➜</span>}>
+          <Pill onClick={() => dispatch({ type: "next" })} className="w-full" icon={<span aria-hidden="true"><Icon name="arrow" /></span>}>
             {s.index + 1 >= s.words.length ? t("learn_finish") : t("learn_next")}
           </Pill>
         </>
@@ -201,7 +202,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
           )}
           <div className="flex flex-col items-center gap-1">
             <BigMicButton label={t("learn_sayAria")} onClick={record} />
-            <p className="font-heading text-2xl font-semibold">🎤 {t("learn_say")}</p>
+            <p className="font-heading text-2xl font-semibold"><Icon name="mic" /> {t("learn_say")}</p>
           </div>
         </>
       )}
@@ -235,7 +236,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
           <p role="note" className="rounded-card bg-soft px-4 py-3 text-center">
             {t("learn_noMicNote")}
           </p>
-          <Pill onClick={() => dispatch({ type: "skip" })} className="w-full" icon={<span aria-hidden="true">➜</span>}>
+          <Pill onClick={() => dispatch({ type: "skip" })} className="w-full" icon={<span aria-hidden="true"><Icon name="arrow" /></span>}>
             {s.index + 1 >= s.words.length ? t("learn_finish") : t("learn_next")}
           </Pill>
         </>
@@ -246,7 +247,7 @@ export function PracticeSession({ words, language, checker, onReadStory, onHome,
   );
 }
 
-/** Desktop right column: reacting owl + today's words with status (done ✓, current ●, upcoming ○). */
+/** Desktop right column: reacting owl + today's words with status (done <Icon name="check" />, current ●, upcoming ○). */
 function WordList({
   words,
   outcomes,
@@ -266,7 +267,7 @@ function WordList({
         <Owl mood={mood} size={170} />
       </Card>
       <Card>
-        <h2 className="mb-3 font-heading text-xl font-bold">📝 {t("web_practice_list")}</h2>
+        <h2 className="mb-3 font-heading text-xl font-bold"><Icon name="list" /> {t("web_practice_list")}</h2>
         <ol className="flex flex-col gap-2">
           {words.map((w, i) => {
             const state = outcomes[i] ? "done" : i === index ? "now" : "next";

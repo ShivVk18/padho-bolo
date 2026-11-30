@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/shell/QueryState";
 import { useDashboard } from "@/lib/queries";
 import { readingLangOf } from "@/lib/service";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 export default function Dashboard() {
   const app = useApp();
@@ -82,7 +83,7 @@ export default function Dashboard() {
 
       {source === "demo" && (
         <p className="rounded-full bg-[#EEF0FF] px-4 py-2 text-center font-heading text-sm" role="note">
-          🎬 {t("dash_demo_note")}
+          <Icon name="demo" /> {t("dash_demo_note")}
         </p>
       )}
 
@@ -92,7 +93,7 @@ export default function Dashboard() {
             {t("dash_offline")}
           </OwlSays>
           <NoVoiceNote text={t("dash_offline")} />
-          <Pill disabled={starting} onClick={() => void startStory()} icon={<span aria-hidden="true">📖</span>}>
+          <Pill disabled={starting} onClick={() => void startStory()} icon={<span aria-hidden="true"><Icon name="book" /></span>}>
             {t("dash_go_read")}
           </Pill>
         </section>

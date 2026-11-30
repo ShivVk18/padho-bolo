@@ -8,6 +8,7 @@ import { useLongPress } from "@/hooks/useLongPress";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 /** /welcome — consent, first run only. Long-press the owl to start the demo. */
 export default function Welcome() {
@@ -45,7 +46,7 @@ export default function Welcome() {
       <div className="rounded-card bg-card p-5 shadow-card">
         <p className="font-heading text-xl leading-relaxed">{t("consentBody")}</p>
         <p className="mt-3 flex items-center gap-2 text-muted">
-          <span aria-hidden="true">🔒</span>
+          <span aria-hidden="true"><Icon name="lock" /></span>
           {t("privacyNote")}
         </p>
       </div>
@@ -55,7 +56,7 @@ export default function Welcome() {
         <Pill
           tone="green"
           className="flex-1"
-          icon={<span aria-hidden="true">✓</span>}
+          icon={<span aria-hidden="true"><Icon name="check" /></span>}
           onClick={() => {
             updatePrefs({ consent: true });
             navigate("/start", { replace: true });

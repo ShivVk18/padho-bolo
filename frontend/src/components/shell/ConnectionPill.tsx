@@ -1,12 +1,13 @@
+import { Icon, type IconName } from "@/components/Icon";
 import { useI18n, type MessageKey } from "@/i18n";
 import type { Connection } from "@/lib/mode";
 import { useApp } from "@/state/context";
 
-const LOOK: Record<Connection, { key: MessageKey; dot: string; bg: string; icon: string }> = {
-  online: { key: "nav_conn_online", dot: "#22C55E", bg: "#DCFCE7", icon: "✓" },
-  starting: { key: "nav_conn_starting", dot: "#F59E0B", bg: "#FEF3C7", icon: "⏳" },
-  offline: { key: "nav_conn_offline", dot: "#9CA3AF", bg: "#F3F4F6", icon: "💻" },
-  demo: { key: "nav_conn_demo", dot: "#8E9BFF", bg: "#E4E8FF", icon: "🎬" },
+const LOOK: Record<Connection, { key: MessageKey; dot: string; bg: string; icon: IconName }> = {
+  online: { key: "nav_conn_online", dot: "#22C55E", bg: "#DCFCE7", icon: "check" },
+  starting: { key: "nav_conn_starting", dot: "#F59E0B", bg: "#FEF3C7", icon: "hourglass" },
+  offline: { key: "nav_conn_offline", dot: "#9CA3AF", bg: "#F3F4F6", icon: "laptop" },
+  demo: { key: "nav_conn_demo", dot: "#8E9BFF", bg: "#E4E8FF", icon: "demo" },
 };
 
 /** Small status pill: server connected / starting / offline (in-browser fallback) / demo. Icon + colour + text. */
@@ -23,7 +24,7 @@ export function ConnectionPill({ className = "" }: { className?: string }) {
       style={{ background: look.bg }}
     >
       <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: look.dot }} />
-      <span aria-hidden="true">{look.icon}</span>
+      <Icon name={look.icon} size={14} />
       <span className="truncate">{t(look.key)}</span>
     </span>
   );

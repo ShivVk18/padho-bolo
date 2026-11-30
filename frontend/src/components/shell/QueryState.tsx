@@ -10,6 +10,7 @@ import { ListenButton } from "@/components/page";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
 import { errorMessage } from "./errors";
+import { Icon } from "@/components/Icon";
 
 /** Grey placeholder block (pulses unless the user prefers reduced motion). */
 export function Skeleton({ className = "h-24" }: { className?: string }) {
@@ -59,7 +60,7 @@ export function ErrorState({
       </div>
       <NoVoiceNote text={text} />
       {onRetry && (
-        <Pill className="w-full" onClick={onRetry} icon={<span aria-hidden="true">🔄</span>}>
+        <Pill className="w-full" onClick={onRetry} icon={<span aria-hidden="true"><Icon name="refresh" /></span>}>
           {t("nav_retry")}
         </Pill>
       )}

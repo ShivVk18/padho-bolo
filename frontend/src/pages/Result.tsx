@@ -16,6 +16,7 @@ import { useI18n } from "@/i18n";
 import { feedbackEn } from "@/lib/feedback";
 import { useAttempt, useProgress } from "@/lib/queries";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 export default function Result() {
   const { attemptId } = useParams<{ attemptId: string }>();
@@ -82,7 +83,7 @@ function ResultView({ result, attemptId }: { result: AssessResult; attemptId: st
           subtitle={t("tryAgainBody")}
           actions={
             <>
-              <Pill disabled={starting} onClick={() => void openStory(true)} icon={<span aria-hidden="true">🔁</span>}>
+              <Pill disabled={starting} onClick={() => void openStory(true)} icon={<span aria-hidden="true"><Icon name="retry" /></span>}>
                 {t("tryAgainTitle")}
               </Pill>
               <ListenButton text={feedback} />
@@ -119,7 +120,7 @@ function ResultView({ result, attemptId }: { result: AssessResult; attemptId: st
           actions={
             <>
               <ListenButton text={feedback} />
-              <Pill disabled={starting || !child} icon={<span aria-hidden="true">📖</span>} onClick={() => void openStory(false)}>
+              <Pill disabled={starting || !child} icon={<span aria-hidden="true"><Icon name="book" /></span>} onClick={() => void openStory(false)}>
                 {t("nextStory")}
               </Pill>
               {result.difficult_words.length > 0 && (
@@ -127,7 +128,7 @@ function ResultView({ result, attemptId }: { result: AssessResult; attemptId: st
                   to="/practice"
                   className="inline-flex min-h-16 items-center justify-center gap-2 rounded-full bg-card px-6 font-heading text-xl font-semibold shadow-card hover:bg-soft"
                 >
-                  <span aria-hidden="true">⭐</span> {t("nav_result_practice")}
+                  <span aria-hidden="true"><Icon name="star" /></span> {t("nav_result_practice")}
                 </Link>
               )}
             </>
@@ -172,11 +173,11 @@ function ResultView({ result, attemptId }: { result: AssessResult; attemptId: st
             </div>
             <dl className="grid w-full grid-cols-2 gap-3 text-center">
               <div className="rounded-2xl bg-soft p-3">
-                <dt className="text-sm text-muted">✅ {t("web_accuracy")}</dt>
+                <dt className="text-sm text-muted"><Icon name="checkCircle" /> {t("web_accuracy")}</dt>
                 <dd className="font-heading text-2xl font-bold">{Math.round(result.accuracy * 100)}%</dd>
               </div>
               <div className="rounded-2xl bg-soft p-3">
-                <dt className="text-sm text-muted">⏱ {t("web_duration")}</dt>
+                <dt className="text-sm text-muted"><Icon name="timer" /> {t("web_duration")}</dt>
                 <dd className="font-heading text-2xl font-bold">{t("web_seconds", { n: Math.round(result.duration_sec) })}</dd>
               </div>
             </dl>
@@ -187,7 +188,7 @@ function ResultView({ result, attemptId }: { result: AssessResult; attemptId: st
           </Card>
 
           <Card className="lg:col-span-7" aria-label={t("wordsCorrect", { n: result.correct, total: result.total })}>
-            <CardTitle icon="📖">{t("wordsCorrect", { n: result.correct, total: result.total })}</CardTitle>
+            <CardTitle icon={<Icon name="book" />}>{t("wordsCorrect", { n: result.correct, total: result.total })}</CardTitle>
             <WordMarks words={result.word_results} />
             <Legend />
           </Card>
@@ -195,7 +196,7 @@ function ResultView({ result, attemptId }: { result: AssessResult; attemptId: st
 
         <div className="grid gap-5 md:grid-cols-2 lg:gap-6">
           <Card data-testid="result-difficult">
-            <CardTitle icon="🧩">{t("web_difficult")}</CardTitle>
+            <CardTitle icon={<Icon name="puzzle" />}>{t("web_difficult")}</CardTitle>
             {result.difficult_words.length ? (
               <>
                 <ul className="flex flex-wrap gap-2">
@@ -209,7 +210,7 @@ function ResultView({ result, attemptId }: { result: AssessResult; attemptId: st
                   to="/practice"
                   className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-full bg-primary px-6 font-heading text-lg font-semibold text-on-primary shadow-card hover:bg-primary-hover"
                 >
-                  <span aria-hidden="true">⭐</span> {t("web_practice_btn")}
+                  <span aria-hidden="true"><Icon name="star" /></span> {t("web_practice_btn")}
                 </Link>
               </>
             ) : (
@@ -233,7 +234,7 @@ function ResultView({ result, attemptId }: { result: AssessResult; attemptId: st
         </div>
 
         <Link to="/dashboard" className="flex min-h-12 items-center justify-center font-heading text-lg text-muted underline">
-          📈 {t("progress")}
+          <Icon name="trend" /> {t("progress")}
         </Link>
       </PageContainer>
     </>
@@ -252,7 +253,7 @@ function WordChip({ word, language }: { word: string; language: string }) {
       aria-label={t("web_hear_word", { word })}
       className="inline-flex min-h-12 items-center gap-2 rounded-full bg-band-yellow px-4 font-heading text-xl font-semibold shadow-[inset_0_0_0_2px_#B45309] hover:brightness-95"
     >
-      <span aria-hidden="true">🔊</span> {word}
+      <span aria-hidden="true"><Icon name="speaker" /></span> {word}
     </button>
   );
 }

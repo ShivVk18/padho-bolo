@@ -6,6 +6,7 @@ import { speaker } from "@/lib/tts";
 import { useI18n } from "@/i18n";
 import { useApp } from "@/state/context";
 import { pct, shortDate } from "./format";
+import { Icon } from "@/components/Icon";
 
 function SmallSpeaker({ text, label }: { text: string; label: string }) {
   const { say } = useApp();
@@ -17,7 +18,7 @@ function SmallSpeaker({ text, label }: { text: string; label: string }) {
       title={label}
       className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soft text-xl text-ink transition active:scale-95"
     >
-      <span aria-hidden="true">🔊</span>
+      <span aria-hidden="true"><Icon name="speaker" /></span>
     </button>
   );
 }
@@ -30,7 +31,7 @@ export function KpiTile({
   testId,
   accent,
 }: {
-  icon: string;
+  icon: ReactNode;
   value: ReactNode;
   label: string;
   say: string;
@@ -80,14 +81,14 @@ export function KpiGrid({ data }: { data: DashboardData }) {
     <section className="grid h-full grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4" aria-label={t("dash_health")}>
       <KpiTile
         testId="kpi-latest"
-        icon="⚡"
+        icon={<Icon name="zap" />}
         value={k.latest_cwpm ?? "—"}
         label={`${t("dash_kpi_latest")} (${t("dash_wpm_unit")})`}
         say={k.latest_cwpm === null ? none : t("dash_kpi_latest_say", { n: k.latest_cwpm })}
       />
       <KpiTile
         testId="kpi-change"
-        icon="📈"
+        icon={<Icon name="trend" />}
         value={changeView}
         label={t("dash_kpi_change")}
         say={changeSay}
@@ -95,28 +96,28 @@ export function KpiGrid({ data }: { data: DashboardData }) {
       />
       <KpiTile
         testId="kpi-accuracy"
-        icon="🎯"
+        icon={<Icon name="target" />}
         value={acc === null ? "—" : `${acc}%`}
         label={t("dash_kpi_accuracy")}
         say={acc === null ? none : t("dash_kpi_accuracy_say", { n: acc })}
       />
       <KpiTile
         testId="kpi-streak"
-        icon="🔥"
+        icon={<Icon name="flame" />}
         value={k.streak_days}
         label={t("dash_kpi_streak")}
         say={t("dash_kpi_streak_say", { n: k.streak_days })}
       />
       <KpiTile
         testId="kpi-minutes"
-        icon="⏱️"
+        icon={<Icon name="timer" />}
         value={k.minutes_read_7d}
         label={t("dash_kpi_minutes")}
         say={t("dash_kpi_minutes_say", { n: k.minutes_read_7d })}
       />
       <KpiTile
         testId="kpi-mastered"
-        icon="🏅"
+        icon={<Icon name="medal" />}
         value={k.words_mastered}
         label={t("dash_kpi_mastered")}
         say={t("dash_kpi_mastered_say", { n: k.words_mastered })}
@@ -137,7 +138,7 @@ export function DifficultWords({ data, language }: { data: DashboardData; langua
         {words.length > 0 && <p className="text-sm text-muted">{t("dash_words_hint")}</p>}
       </div>
       {words.length === 0 ? (
-        <p className="font-heading text-lg">🌟 {t("dash_words_none")}</p>
+        <p className="font-heading text-lg"><Icon name="star" /> {t("dash_words_none")}</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
           {words.map((w) => (
@@ -153,7 +154,7 @@ export function DifficultWords({ data, language }: { data: DashboardData; langua
                   picked === w.word ? "bg-sunshine" : w.mastered ? "bg-[#DCFCE7]" : "bg-soft"
                 }`}
               >
-                <span aria-hidden="true">🔊</span>
+                <span aria-hidden="true"><Icon name="speaker" /></span>
                 <span>{w.word}</span>
                 <span className="font-heading text-sm text-muted">
                   {w.mastered ? `✓ ${t("dash_mastered")}` : t("dash_word_times", { n: w.times })}
@@ -169,7 +170,7 @@ export function DifficultWords({ data, language }: { data: DashboardData; langua
           onClick={() => navigate("/practice")}
           className="inline-flex min-h-16 items-center justify-center gap-2 rounded-full bg-primary px-6 font-heading text-xl font-semibold text-on-primary shadow-card active:scale-[0.97]"
         >
-          <span aria-hidden="true">⭐</span> {t("dash_practice")}
+          <span aria-hidden="true"><Icon name="star" /></span> {t("dash_practice")}
         </button>
       )}
     </section>
@@ -220,7 +221,7 @@ export function NextSteps({ steps }: { steps: string[] }) {
   const { t } = useI18n();
   return (
     <section className="flex flex-col gap-3 rounded-card bg-[#EEF0FF] p-5 shadow-card md:p-6" data-testid="next-steps">
-      <h2 className="font-heading text-xl font-semibold">🧭 {t("dash_next_title")}</h2>
+      <h2 className="font-heading text-xl font-semibold"><Icon name="compass" /> {t("dash_next_title")}</h2>
       <ol className="flex flex-col gap-2">
         {steps.map((s, i) => (
           <li key={i} className="flex items-center gap-3 rounded-2xl bg-card p-3">

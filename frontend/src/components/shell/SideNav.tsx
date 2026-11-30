@@ -4,6 +4,7 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Avatar } from "@/components/avatars/Avatar";
 import { cx } from "@/lib/cx";
+import { Icon } from "@/components/Icon";
 import { useStartStory } from "@/components/learn/useStartStory";
 import { useI18n } from "@/i18n";
 import type { Connection } from "@/lib/mode";
@@ -34,8 +35,8 @@ function ItemBody({ item, rail }: { item: NavItem; rail: boolean; active?: boole
   return (
     <>
       
-      <span aria-hidden="true" className={cx("flex items-center justify-center", rail ? "text-2xl" : "w-8 text-2xl")}>
-        {item.icon}
+      <span aria-hidden="true" className={cx("flex items-center justify-center", rail ? "" : "w-8")}>
+        <Icon name={item.icon} size={rail ? 24 : 22} />
       </span>
       {rail ? (
         <span className="max-w-full truncate leading-tight">{t(item.label)}</span>
@@ -147,7 +148,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
         </p>
         {!rail && (
           <Link to="/" data-testid="about-link" className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm text-muted hover:bg-soft">
-            <span aria-hidden="true">ℹ️</span> {t("web_nav_about")}
+            <Icon name="info" /> {t("web_nav_about")}
           </Link>
         )}
       </div>

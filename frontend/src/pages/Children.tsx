@@ -9,6 +9,7 @@ import { NoVoiceNote } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n, type MessageKey } from "@/i18n";
 import { useApp } from "@/state/context";
+import { Icon } from "@/components/Icon";
 
 /** /children — choose, add or remove children with big avatar cards. */
 export default function Children() {
@@ -76,7 +77,7 @@ export default function Children() {
                 </span>
                 {selected && (
                   <span className="rounded-full bg-primary/20 px-3 py-0.5 text-sm font-semibold text-[#B45309]">
-                    ⭐ {t("nav_children_selected")}
+                    <Icon name="star" /> {t("nav_children_selected")}
                   </span>
                 )}
               </button>
@@ -88,7 +89,7 @@ export default function Children() {
                   title={t("nav_children_remove", { name: c.name })}
                   className="absolute right-2 top-2 inline-flex h-12 w-12 items-center justify-center rounded-full bg-soft text-xl transition hover:bg-[#FDE2E2] active:scale-95"
                 >
-                  <span aria-hidden="true">🗑</span>
+                  <span aria-hidden="true"><Icon name="trash" /></span>
                 </button>
               )}
             </li>
