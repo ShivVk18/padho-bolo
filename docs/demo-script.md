@@ -1,6 +1,6 @@
 # Padho Bolo — 3-minute demo video script
 
-**Setup before recording:** Docker stack running (`docker compose up --build`; the first start pre-downloads the Whisper models), phone connected over HTTPS (`cloudflared tunnel --url http://localhost:8080` — mic and the live WebSocket need `https`/`wss`), screen-mirroring the phone to the laptop. One child profile ("रिया", Class 2) with **two** green, ≥ 90 %-accurate readings already at level 1, so the reading in the video triggers the level-up (3 in a row), and a few older readings so the dashboard has a trend. Have `/?demo=1` open in a backup tab in case the mic or network fails. A team member or a consenting adult may read in place of a child; never show a real child's face.
+**Setup before recording:** Docker stack running and built for one origin so the phone can reach the API through the web app (`NEXT_PUBLIC_API_URL=/ BACKEND_URL=http://backend:8000 docker compose up --build` → http://localhost:3000; the first start pre-downloads the Whisper models), phone connected over HTTPS (`cloudflared tunnel --url http://localhost:3000` — mic and the live WebSocket need `https`/`wss`), screen-mirroring the phone to the laptop. One child profile ("रिया", Class 2) with **two** green, ≥ 90 %-accurate readings already at level 1, so the reading in the video triggers the level-up (3 in a row), and a few older readings so the dashboard has a trend. Have `/?demo=1` (it redirects to `/home?demo=1`) open in a backup tab in case the mic or network fails. A team member or a consenting adult may read in place of a child; never show a real child's face.
 
 Target: **under 3 minutes**, live part ≈ 2 minutes.
 
@@ -17,7 +17,8 @@ Target: **under 3 minutes**, live part ≈ 2 minutes.
 
 ## Backup plan
 
-- **Mic or network fails:** switch to the `/?demo=1` tab — the same flow with bundled sample data.
+- **Mic or network fails:** switch to the `/?demo=1` tab (→ `/home?demo=1`) — the same flow with bundled sample data.
+- **Whole stack down:** the Vercel build (Browser mode, no backend) runs the same flow in the browser; image and model credits are at `/credits`.
 - **Backend still loading Whisper:** the app falls back to the browser's Web Speech API and the same scoring algorithm; mention this as a feature.
 - **WebSocket blocked (no live highlighting):** the app records anyway and uploads the same audio to `POST /api/assess`; the result is identical, just without live highlighting.
 - **Level-up didn't trigger:** the reading wasn't green with ≥ 90 % accuracy. Carry on — the level path still shows progress; mention the rule ("3 in a row").

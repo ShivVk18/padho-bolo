@@ -8,12 +8,14 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="${1:-$ROOT/build/hf-space}"
 rm -rf "$OUT"
 mkdir -p "$OUT"
-rsync -a --exclude node_modules --exclude dist --exclude test-results --exclude playwright-report \
+rsync -a --exclude node_modules --exclude '.next*' --exclude test-results --exclude playwright-report \
+  --exclude '*.tsbuildinfo' --exclude '.env*' --exclude .vercel --exclude public/sw.js --exclude 'public/swe-worker-*' \
   "$ROOT/frontend" "$OUT/"
 rsync -a --exclude .venv --exclude data --exclude __pycache__ --exclude .pytest_cache --exclude tests \
   "$ROOT/backend" "$OUT/"
 rsync -a "$ROOT/contracts" "$OUT/"
-cp "$ROOT/deploy/huggingface/Dockerfile" "$ROOT/deploy/huggingface/README.md" "$OUT/"
+cp "$ROOT/deploy/huggingface/Dockerfile" "$ROOT/deploy/huggingface/README.md" "$ROOT/deploy/huggingface/start.sh" "$OUT/"
+chmod +x "$OUT/start.sh"
 cp "$ROOT/LICENSE" "$OUT/"
 # HF stores binary files (images, wasm) via Xet/LFS; mark them so `git push` accepts them.
 printf '*.webp filter=lfs diff=lfs merge=lfs -text\n*.png filter=lfs diff=lfs merge=lfs -text\n' > "$OUT/.gitattributes"

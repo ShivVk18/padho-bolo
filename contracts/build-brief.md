@@ -1,5 +1,9 @@
 # Padho Bolo — Build Brief (LEAD-owned, read-only for agents)
 
+> **Historical note:** this brief describes the original Vite + React Router build. The web app now runs on
+> Next.js 16 (App Router, `next build --webpack`, ESLint instead of oxlint, `NEXT_PUBLIC_API_URL` instead of
+> `VITE_API_URL`); see the root README for the current stack, structure and run modes.
+
 "Padho Bolo" (पढ़ो बोलो) — a voice-first Hindi reading coach for parents who cannot read well themselves. Hackathon prototype: ONE core flow, end to end, polished and reliable.
 
 ## PART A — PRODUCT

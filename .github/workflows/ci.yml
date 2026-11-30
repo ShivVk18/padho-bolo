@@ -36,7 +36,7 @@ jobs:
         run: pytest -q
 
   frontend:
-    name: Frontend (lint, test, build)
+    name: Frontend (lint, typecheck, test, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -50,16 +50,22 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
 
   e2e:
     name: E2E (Playwright, ASR_MOCK)
     runs-on: ubuntu-latest
     needs: [backend, frontend]
-    timeout-minutes: 20
+    # playwright.config.ts makes two production Next builds (backend + Browser mode, ~1 min each)
+    # before running the specs of both projects.
+    timeout-minutes: 25
     env:
       CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
       E2E_PYTHON: python
       E2E_DB: /tmp/padho-e2e.db
     steps:
@@ -85,9 +91,9 @@ jobs:
       - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-      - name: Run E2E (backend ASR_MOCK=1, LLM off, fresh SQLite)
+      - name: Run E2E (projects backend + browser; backend ASR_MOCK=1, LLM off, fresh SQLite)
         working-directory: frontend
-        run: npm run e2e
+        run: npx playwright test
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

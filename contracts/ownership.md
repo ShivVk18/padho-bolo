@@ -1,5 +1,9 @@
 # v3 build: who owns what, and the seams between agents (LEAD)
 
+> **Historical note:** this brief describes the original Vite + React Router build. The web app now runs on
+> Next.js 16 (App Router, `next build --webpack`, ESLint instead of oxlint, `NEXT_PUBLIC_API_URL` instead of
+> `VITE_API_URL`); see the root README for the current stack, structure and run modes.
+
 Read first: `docs/AUDIT.md`, `contracts/api.md` (v3 section at the end), `contracts/types.ts`, `contracts/routes.md`,
 `contracts/ws-protocol.md`, `contracts/build-brief.md` (original hard rules + design system).
 

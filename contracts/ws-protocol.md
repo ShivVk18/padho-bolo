@@ -10,7 +10,7 @@ TypeScript mirror: `WsClientMessage`, `WsServerMessage` and `WsErrorCode` in `co
 ## URL
 `ws(s)://<host>/api/ws/read?child_id=<int>&passage_id=<int>`
 
-Frontend URL building: if `API_BASE` is absolute (`http(s)://…`), swap the scheme to `ws(s)`. If it is relative (`/api`), use `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${API_BASE}`. The Vite dev proxy (`ws: true`) and nginx (`Upgrade`/`Connection` headers) forward `/api/ws/`.
+Frontend URL building: if `API_BASE` is absolute (`http(s)://…`), swap the scheme to `ws(s)`. If it is relative (`/api`), use `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${API_BASE}`. With `NEXT_PUBLIC_API_URL=/`, the Next.js `/api/:path*` rewrite to `BACKEND_URL` (dev server, `next start` and the standalone `server.js`) forwards `/api/ws/` including the WebSocket upgrade.
 
 ## Messages
 Text frames are JSON. Binary frames are audio.

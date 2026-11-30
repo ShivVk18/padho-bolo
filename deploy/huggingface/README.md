@@ -21,5 +21,8 @@ This is a demo on a free, shared CPU: checking a reading takes a little longer t
 Space sleeps when idle (the first visit wakes it in about a minute), and data is reset when it restarts.
 Children's audio is never stored.
 
+Under the hood: one container runs the Next.js web app on port 7860 and the FastAPI backend on
+127.0.0.1:8000; Next proxies `/api` (including the live-reading WebSocket) to it.
+
 **Optional AI wording:** add a Space secret `LLM_API_KEY` (a free Gemini key from Google AI Studio) and
 feedback and new stories are phrased by Gemini. Without it the app uses its built-in Hindi templates.

@@ -9,7 +9,7 @@ new stories.
 
 > "आज रिया ने 42 शब्द प्रति मिनट सही पढ़े। कल से 5 ज़्यादा। 'बाज़ार' और 'खिड़की' में दिक्कत हुई। कल इन्हें फिर पढ़ेंगे।"
 
-MIT licensed · no API keys required · runs with `docker compose up`
+MIT licensed · no API keys required · runs with `docker compose up`, or backend-free on Vercel
 
 ---
 
@@ -70,18 +70,31 @@ icons and colour, so text is never the only signal.
 | **AI stories** | An open LLM in the browser (Gemma) writes new stories with the child's tricky words; the server validates them first |
 | **Dashboard** | Reading-health score (0–100), speed bars with the class-goal band, month calendar, mistakes donut, recent readings, KPIs; an all-children overview for tutors |
 | **Parent accounts** | Register / log in / log out; each parent sees only their own children |
-| **Works without the server** | Offline, reading and practice keep working on the device and readings sync later |
+| **Works without the server** | Offline, reading and practice keep working on the device and readings sync later; a build without a backend (Browser mode, e.g. on Vercel) scores in the browser and keeps everything on the device |
 | **Web app layout** | Phone: top bar + bottom tabs · tablet: icon rail · desktop: floating sidebar, content capped at 1200 px; landing page at `/` |
-| **Demo mode** | `/?demo=1` — the whole flow with bundled data, no server, no microphone |
+| **Demo mode** | `/?demo=1` (redirects to `/home?demo=1`) — the whole flow with bundled data, no server, no microphone |
 
 ## Quick start
+
+Four ways to run it:
+
+| Mode | Command / where | Speech recognition and data |
+| --- | --- | --- |
+| **Full stack (Docker)** | `docker compose up --build` → http://localhost:3000 | Server Whisper + Piper voice + SQLite; the web app (Next.js) talks to the backend on :8000 |
+| **Local development** | backend `uvicorn` on :8000 + `npm run dev` on :3000 | Same as above, with hot reload |
+| **Browser mode** | Vercel (zero env vars) or any build without `NEXT_PUBLIC_API_URL` | No server: Web Speech API or in-browser Whisper, scores in the browser, data in IndexedDB |
+| **Hugging Face Space** | One container on port 7860 ([Deployment](#deployment)) | Full stack in one container; Next.js proxies `/api` to FastAPI |
 
 ### Docker (recommended)
 
 ```bash
 docker compose up --build
-# open http://localhost:8080
+# open http://localhost:3000   (API: http://localhost:8000/api/health)
 ```
+
+The `web` service is the Next.js standalone server (port `WEB_PORT`, default 3000). Its `NEXT_PUBLIC_API_URL` is baked
+in at build time and defaults to `http://localhost:8000`, so the browser calls the backend directly (the backend's
+`CORS_ORIGINS` defaults to `*`). After changing it, rebuild with `docker compose up --build`.
 
 No `.env` file and no API keys are needed. On the first start a one-shot `models-init` service downloads the Whisper
 models into the `whisper-models` volume (`small` ≈ 500 MB for scoring and Hindi live highlighting, `base` ≈ 150 MB for
@@ -111,24 +124,31 @@ python3.11 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/uvicorn app.main:app --reload
 
-# Frontend → http://localhost:5173   (second terminal; /api and the /api/ws/ WebSocket are proxied to :8000)
+# Web app → http://localhost:3000   (second terminal)
 cd frontend
 npm install
-npm run dev
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 ```
+
+`npm run dev` / `npm run build` use webpack on purpose (`next dev --webpack`): the Transformers.js worker and the Serwist
+service worker need it. Put the variable in `frontend/.env.local` to avoid typing it. Alternatively
+`NEXT_PUBLIC_API_URL=/` + `BACKEND_URL=http://localhost:8000` makes Next proxy `/api` (HTTP and the live WebSocket) to
+the backend on the same origin. Without `NEXT_PUBLIC_API_URL` the app runs in **Browser mode** (no backend).
 
 ### Demo mode
 
-Open `http://localhost:8080/?demo=1` (or `:5173/?demo=1`): bundled sample data, no backend, no microphone — useful for
-showing the flow on any device.
+Open `http://localhost:3000/?demo=1` (it redirects to `/home?demo=1`): bundled sample data, no backend, no microphone —
+useful for showing the flow on any device. Image and model credits are at `/credits`.
 
 ### Testing on a phone
 
 Browsers allow the microphone only on HTTPS (or `localhost`), and an HTTPS page can only open a `wss://` WebSocket.
-Tunnel the Docker stack:
+The phone cannot reach `localhost:8000`, so build the web app for one origin (Next proxies `/api` to the backend
+container) and tunnel port 3000:
 
 ```bash
-cloudflared tunnel --url http://localhost:8080
+NEXT_PUBLIC_API_URL=/ BACKEND_URL=http://backend:8000 docker compose up --build
+cloudflared tunnel --url http://localhost:3000
 # open the printed https://….trycloudflare.com URL on the phone
 ```
 
@@ -138,7 +158,7 @@ Speech recognition has two layers. The **live layer** only moves the highlightin
 score. No language model ever computes or changes a number.
 
 ```
-            Browser (React web app / PWA)                              Server (FastAPI, your machine)
+            Browser (Next.js web app / PWA)                            Server (FastAPI, your machine)
  ┌───────────────────────────────────────────────┐       ┌──────────────────────────────────────────────────────┐
  │ Read screen                                   │       │ WS /api/ws/read  (token in the start message)        │
  │  AudioWorklet → PCM16 16 kHz, 250 ms frames ──┼─ wss ▶│  audio kept in MEMORY only — never written to disk   │
@@ -164,7 +184,36 @@ score. No language model ever computes or changes a number.
  │ Gemma (browser LLM) → new story ──────────────┼──────▶│  POST /api/passages/generated (validated)            │
  │                                               │       │  SQLite / PostgreSQL via SQLModel (text + scores)    │
  └───────────────────────────────────────────────┘       └──────────────────────────────────────────────────────┘
-          nginx serves the web app and proxies /api (HTTP) and /api/ws/ (WebSocket upgrade)
+   Next.js serves the web app; the browser calls FastAPI directly (NEXT_PUBLIC_API_URL=http://…:8000) or through
+   Next's same-origin /api proxy (NEXT_PUBLIC_API_URL=/ + BACKEND_URL), which also forwards the /api/ws/ WebSocket
+```
+
+**Stack.** Web app: Next.js 16 (App Router, webpack build), React 19, TypeScript, Tailwind CSS v4, TanStack Query,
+Zustand, Dexie (IndexedDB), Framer Motion, Recharts, Serwist (PWA service worker), Transformers.js; tests with Vitest,
+Testing Library and Playwright; ESLint (`eslint-config-next`). Backend: FastAPI, SQLModel, faster-whisper, Piper.
+
+### Project structure
+
+```
+backend/app/                FastAPI app: routes/, scoring.py, dashboard.py, tts.py, live ASR, accounts
+contracts/                  shared API / WebSocket / route docs, types.ts, scoring spec + fixtures (imported by both sides)
+frontend/
+  next.config.ts            standalone output (NEXT_OUTPUT), /api rewrites (BACKEND_URL), Serwist, @contracts alias
+  src/app/
+    (marketing)/            landing page `/` and `/credits` (server components)
+    (app)/                  the web app: start, register, login, welcome, setup, onboarding, home, read/[passageId],
+                            checking, result/[attemptId], practice, dashboard, children, settings
+    api/frontend-health/    liveness route for Docker / uptime checks (`/api/health` belongs to FastAPI)
+    sw.ts, manifest.ts      PWA service worker source and web manifest
+  src/components/app/shell/ app shell: top bar, side rail / sidebar, bottom tabs, guards, back-guard, shortcuts
+  src/components/app/screens/  one component per app screen (Read, Result, Dashboard, Practice, Settings, …)
+  src/components/marketing/    landing page sections
+  src/lib/router.tsx        router seam: the react-router-style API the screens use, implemented on next/navigation
+  src/lib/navGuard.ts       in-app history stack and the reading back-guard ("पढ़ना रोकें?")
+  src/instrumentation-client.ts  installs the back-guard before Next.js's own popstate listener
+  src/lib/                  api client, scoring.ts, live audio, browser AI, IndexedDB sync, TTS
+  e2e/                      Playwright specs (projects `backend` and `browser`)
+deploy/huggingface/         one-container Hugging Face Space (Dockerfile, start.sh, build-space.sh)
 ```
 
 Shared contracts live in [`contracts/`](contracts/): the API ([`api.md`](contracts/api.md)), the WebSocket protocol
@@ -239,6 +288,10 @@ English 20–40 · 30–60 · 40–80.
   in memory and is cleared after the result, on cancel and on disconnect. Only text and scores are saved.
 - **No third-party services by default.** Speech recognition, scoring, the voice and the optional LLM run on your
   server; the optional browser models run on the parent's device.
+- **Browser mode** (no backend, e.g. the Vercel build): profiles, readings and scores stay in the browser's IndexedDB
+  on that device; nothing is sent to a Padho Bolo server. In-browser Whisper runs on the device. The fallback, the
+  browser's own Web Speech API, may send audio to the browser vendor's speech service (Chrome does) — download the
+  in-browser Whisper model to avoid that.
 - Deleting a child removes all of their readings and statistics; Settings can delete everything.
 - Stories are original; landing-page photos and the mascot images are AI-generated and illustrative.
 
@@ -278,22 +331,35 @@ Every setting has a working default; set environment variables only to change th
 | `LLM_ENABLED` / `OLLAMA_URL` / `OLLAMA_MODEL` | `true` / `http://localhost:11434` / `qwen2.5:3b` | Optional server LLM (local) |
 | `ASR_MOCK` | `0` | Scripted transcripts for CI only — never in production |
 
-Frontend: `VITE_API_URL` (default `/api`) when the backend is on another origin.
+**Web app (Next.js).** `NEXT_PUBLIC_*` values are inlined into the JavaScript at **build time**; `BACKEND_URL` is also
+read at build time (rewrites are baked into the build). Changing any of them means rebuilding.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | unset (Docker image: `http://localhost:8000`) | unset/empty → **Browser mode**, no backend · `/` → same-origin `/api` (use with `BACKEND_URL`) · `https://host` → the browser calls that backend directly (allow the web app's origin in the backend's `CORS_ORIGINS`) |
+| `BACKEND_URL` | unset | When set, `next start` / `server.js` proxies `/api/*` (HTTP and the `/api/ws/read` WebSocket) to `${BACKEND_URL}/api/*` |
+| `NEXT_OUTPUT` | unset | `standalone` → self-contained `server.js` build (used by the Docker images) |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Absolute site URL for metadata / social previews |
+| `PORT` / `HOSTNAME` | `3000` / `0.0.0.0` | Where the standalone server listens (runtime) |
+| `WEB_PORT` (compose) | `3000` | Host port of the `web` service |
 
 ## Testing
 
 ```bash
 cd backend && .venv/bin/python -m pytest -q     # unit + API + WebSocket + accounts + TTS (Whisper/Ollama mocked)
-cd frontend && npm run lint && npm test          # oxlint + Vitest
-cd frontend && npm run build                     # type-check + production build
-cd frontend && npm run e2e                       # Playwright (Chromium, muted) against a real backend with ASR_MOCK=1
+cd frontend && npm run lint && npm run typecheck # ESLint (eslint-config-next) + tsc --noEmit
+cd frontend && npm test                          # Vitest
+cd frontend && npm run build                     # production build (next build --webpack)
+cd frontend && npm run e2e                       # Playwright (Chromium, muted): projects `backend` and `browser`
 ```
 
-The E2E suite starts its own backend (port 8104, fresh SQLite) and Vite (5104) and covers: landing → register →
+The E2E suite makes two production builds itself (`.next-e2e` with `NEXT_PUBLIC_API_URL=/` + `BACKEND_URL`, served on
+5104, and `.next-e2e-browser` without a backend, on 5105) and starts its own backend (port 8104, `ASR_MOCK=1`, fresh
+SQLite; Python from `E2E_PYTHON`, default `backend/.venv/bin/python`). It covers: landing → register →
 consent → setup → onboarding → live reading → result → back navigation → dashboard → practice → settings; refresh on
 `/result/:id` and `/dashboard`; server down; 404; demo mode; level-up; the responsive sidebar / rail / bottom tabs; and
-the landing page. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs pytest, lint + Vitest + build, and
-the E2E job.
+the landing page, plus Browser mode. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs pytest, lint +
+typecheck + Vitest + build, and the E2E job (both projects).
 
 ## Deployment
 
@@ -303,10 +369,40 @@ on HTTPS). The simplest production setup is one server running `docker compose u
 
 | Option | Fits when | Notes |
 | --- | --- | --- |
-| **A small VPS** (e.g. Hetzner, DigitalOcean, AWS Lightsail, Oracle Cloud's Always Free Arm instances) | Recommended for a pilot | Install Docker, `docker compose up -d`, and put Caddy or nginx with Let's Encrypt in front of port 8080. WebSockets, disk and models work exactly as on a laptop |
-| **Hugging Face Spaces (Docker)** | Free public demo | Push `backend/` (its Dockerfile works; set `PORT=7860`). WebSockets work; free CPU Spaces sleep when idle and need persistent storage for the database. Host the web app separately |
+| **A small VPS** (e.g. Hetzner, DigitalOcean, AWS Lightsail, Oracle Cloud's Always Free Arm instances) | Recommended for a pilot | Install Docker, run `NEXT_PUBLIC_API_URL=/ BACKEND_URL=http://backend:8000 docker compose up -d --build` (one origin) and put Caddy with Let's Encrypt in front of port 3000. WebSockets, disk and models work exactly as on a laptop |
+| **Hugging Face Spaces (Docker)** | Free public demo | One container: Next.js on 7860 + FastAPI on 127.0.0.1:8000, models baked in — see below |
 | **Fly.io / Railway / Render** | Managed containers | Choose a plan with ≥ 4 GB RAM and a persistent volume; free tiers are usually too small for Whisper |
-| **Web app only** (Vercel, Netlify, GitHub Pages) | Frontend separate from the backend | Build with `VITE_API_URL=https://<backend>/api` and set `CORS_ORIGINS` on the backend; `.github/workflows/pages.yml` builds for Pages. Without a backend the site runs in demo / offline mode |
+| **Vercel** | Web app only, free | Zero env vars → Browser mode; or point it at a hosted backend — see below |
+
+GitHub Pages is no longer used: it serves static files only, and the Next.js app needs a server (route handlers,
+rewrites, redirects). Vercel replaces the old Pages workflow.
+
+### Vercel (web app)
+
+1. Import the repository in Vercel and set **Root Directory** = `frontend`. Vercel detects Next.js; the build command
+   is the `build` script (`next build --webpack`), so no `vercel.json` is needed.
+2. Keep **"Include files outside the root directory in the Build Step"** enabled (it is on by default): the app imports
+   `../contracts`.
+3. With **no environment variables** the site runs in **Browser mode**: no backend, speech recognition through the
+   browser (Web Speech API, or in-browser Whisper after the optional download), scoring in the browser, data in
+   IndexedDB on the device.
+4. Optional: set `NEXT_PUBLIC_API_URL` to a hosted backend (e.g. `https://<user>-padho-bolo.hf.space`) and redeploy
+   (it is a build-time value). The backend must then allow the Vercel origin: `CORS_ORIGINS=https://<project>.vercel.app`
+   (or keep the default `*`).
+
+### Hugging Face Space (full stack, one container)
+
+```bash
+deploy/huggingface/build-space.sh            # assembles build/hf-space (frontend/, backend/, contracts/, Dockerfile, start.sh)
+cd build/hf-space && git init && git remote add origin https://huggingface.co/spaces/<you>/padho-bolo
+git add . && git commit -m "Padho Bolo demo" && git push -u origin main
+```
+
+The image builds the web app with `NEXT_OUTPUT=standalone`, `NEXT_PUBLIC_API_URL=/` and
+`BACKEND_URL=http://127.0.0.1:8000`; [`start.sh`](deploy/huggingface/start.sh) runs `node server.js` on 7860 (the Space's
+`app_port`) and uvicorn on 127.0.0.1:8000, and exits if either one dies so the Space restarts. Whisper `small` + `base`
+and the Piper voices are baked in. Optional Space secret: `LLM_API_KEY`. The database lives in `/tmp` and is reset
+when the Space restarts.
 
 ## Known limitations
 
@@ -316,6 +412,12 @@ on HTTPS). The simplest production setup is one server running `docker compose u
   word or two. With the browser model it runs on the device instead.
 - The in-browser models are large downloads (~250 MB and ~1 GB) and are fastest with WebGPU (recent Chrome on a laptop).
 - The dashboard needs the server; offline, reading and practice keep working and sync later.
+- In Browser mode the final score is only as good as the browser's recogniser: it needs the in-browser Whisper download
+  (~250 MB) for good Hindi results, otherwise it falls back to the Web Speech API (quality varies by browser; not
+  available in every browser).
+- `NEXT_PUBLIC_API_URL` (and `BACKEND_URL`) are build-time settings: changing the backend means rebuilding the web app.
+- Navigation state that a screen hands to the next one (e.g. a fresh result) is kept in memory; a full page reload
+  drops it (as with the earlier in-memory router), so the screen falls back to what it can load on its own.
 - The reading-health score is a transparent heuristic for parents, not a validated assessment; the benchmarks quoted
   above are national context, not outcomes of Padho Bolo.
 

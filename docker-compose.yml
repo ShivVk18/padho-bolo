@@ -1,5 +1,5 @@
 # Padho Bolo — zero-config local stack.
-#   docker compose up --build                → http://localhost:8080
+#   docker compose up --build                → http://localhost:3000 (Next.js web app; API on :8000)
 #   docker compose --profile llm up --build  → also runs Ollama and pulls the model (optional)
 # Every variable has a default; no .env file is needed.
 #
@@ -84,16 +84,23 @@ services:
     ports:
       - "${BACKEND_PORT:-8000}:8000"
 
-  frontend:
+  # Next.js standalone server. NEXT_PUBLIC_API_URL is baked in at build time: by default the browser talks to
+  # the backend published above directly (CORS_ORIGINS defaults to *). Change it → docker compose up --build.
+  # One origin instead (phone over an HTTPS tunnel): NEXT_PUBLIC_API_URL=/ BACKEND_URL=http://backend:8000
+  # → Next proxies /api (HTTP + the live WebSocket) to the backend container.
+  web:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    image: padho-bolo-frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${BACKEND_PORT:-8000}}
+        BACKEND_URL: ${BACKEND_URL:-}
+    image: padho-bolo-web
     restart: unless-stopped
     depends_on:
       - backend
     ports:
-      - "${FRONTEND_PORT:-8080}:80"
+      - "${WEB_PORT:-3000}:3000"
 
   # ---- Optional local LLM: docker compose --profile llm up ----
   # Without this profile the backend falls back to Hindi templates automatically.

@@ -13,3 +13,12 @@ backend/data
 .github
 docs
 design/source-images
+build
+**/.next
+**/.next-*
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!.env.example
