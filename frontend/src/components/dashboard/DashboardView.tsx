@@ -1,5 +1,5 @@
 // Presentational parent dashboard (data in, UI out). Used by pages/Dashboard.tsx; tested directly.
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router";
 import type { DashboardData, ReadingLanguage } from "@contracts/types";
 import { Avatar } from "@/components/avatars/Avatar";
 import { Owl } from "@/components/decor";

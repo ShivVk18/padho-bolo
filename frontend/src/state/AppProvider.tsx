@@ -10,7 +10,7 @@ import { clearChildrenCache, clearPrefs, loadChildrenCache, loadPrefs, savePrefs
 import { qk } from "@/lib/queryKeys";
 import { demoBackend, localBackend, serverBackend, type Backend } from "@/lib/service";
 import { speaker } from "@/lib/tts";
-import { useBackGuardStore } from "@/components/shell/backGuardStore";
+import { useBackGuardStore } from "@/components/app/shell/backGuardStore";
 import { I18nContext, translate, type Lang } from "@/i18n";
 import { AppContext, type AppState } from "./context";
 import { runSyncPending, type SyncFn } from "./sync";
@@ -281,7 +281,8 @@ export function AppProvider({
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete("demo");
-      window.history.replaceState(window.history.state, "", url.toString());
+      // null state: Next.js syncs its router (useSearchParams) with a native replaceState.
+      window.history.replaceState(null, "", url.toString());
     } catch {
       /* ignore */
     }

@@ -1,3 +1,4 @@
+"use client";
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { OwlSvg, type OwlMood, type OwlProps } from "./Owl";

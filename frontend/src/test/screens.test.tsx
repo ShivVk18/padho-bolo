@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { AssessResult, Child } from "@contracts/types";
-import Result from "@/pages/Result";
+import Result from "@/components/app/screens/Result";
 import { AppContext, type AppState } from "@/state/context";
 import { DEFAULT_PREFS } from "@/lib/prefs";
 import { demoBackend, type Backend } from "@/lib/service";

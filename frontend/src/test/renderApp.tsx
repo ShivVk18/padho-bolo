@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import type { HealthState } from "@/lib/api";
-import { routes } from "@/router";
+import { routes } from "@/test/routes";
 import { AppProvider } from "@/state/AppProvider";
 import type { SyncFn } from "@/state/sync";
 

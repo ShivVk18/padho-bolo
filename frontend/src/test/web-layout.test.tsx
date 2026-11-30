@@ -2,8 +2,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Child } from "@contracts/types";
-import { isItemActive, NAV_ITEMS } from "@/components/shell/navItems";
-import { documentTitle, shellFor } from "@/components/shell/shellRules";
+import { isItemActive, NAV_ITEMS } from "@/components/app/shell/navItems";
+import { documentTitle, shellFor } from "@/components/app/shell/shellRules";
 import { CHILDREN_CACHE_KEY, DEFAULT_PREFS, savePrefs } from "@/lib/prefs";
 import { renderApp } from "./renderApp";
 

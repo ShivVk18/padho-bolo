@@ -17,5 +17,5 @@ export const OWL_ALT: Record<OwlMood, string> = {
 };
 
 export function owlImageSrc(mood: OwlMood): string {
-  return `${import.meta.env.BASE_URL}images/${MOOD_FILE[mood]}`;
+  return `/images/${MOOD_FILE[mood]}`;
 }

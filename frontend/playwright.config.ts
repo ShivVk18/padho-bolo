@@ -1,6 +1,9 @@
-// Playwright mobile E2E (Agent 4). Runs the real backend with ASR_MOCK=1 (scripted transcripts, no Whisper)
-// on a fresh SQLite file, plus Vite proxying /api (incl. the WebSocket) to it.
-//   npm run e2e                 (starts both servers)
+// Playwright E2E against a production build (`next build` + `next start`).
+//  - "backend" project: the real FastAPI backend with ASR_MOCK=1 (scripted transcripts, no Whisper) on a
+//    fresh SQLite file; Next.js rewrites /api (incl. the live-reading WebSocket) to it, as in the
+//    one-container deploy (NEXT_PUBLIC_API_URL=/ + BACKEND_URL).
+//  - "browser" project: a second build with no backend at all (the Vercel default): Browser mode.
+//   npm run e2e                     (builds both, starts all three servers)
 //   E2E_PYTHON=python npm run e2e   (CI: backend deps installed globally)
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,6 +12,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 8104);
 const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 5104);
+const BROWSER_PORT = Number(process.env.E2E_BROWSER_PORT ?? 5105);
 const DB = process.env.E2E_DB ?? "/tmp/padho-a4.db";
 const PY = process.env.E2E_PYTHON ?? (existsSync("../backend/.venv/bin/python") ? ".venv/bin/python" : "python");
 const CI = !!process.env.CI;
@@ -36,7 +40,10 @@ export default defineConfig({
     // --mute-audio: the app speaks every screen aloud; tests must not talk through the developer's speakers.
     launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--mute-audio"] },
   },
-  projects: [{ name: "mobile-chromium" }],
+  projects: [
+    { name: "backend", testIgnore: "**/browser-*.e2e.ts" },
+    { name: "browser", testMatch: "**/browser-*.e2e.ts", use: { baseURL: `http://localhost:${BROWSER_PORT}` } },
+  ],
   webServer: [
     {
       command: `rm -f ${DB} && ${PY} -m uvicorn app.main:app --host 127.0.0.1 --port ${BACKEND_PORT}`,
@@ -52,12 +59,22 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      // --mode e2e: Vite refuses a 2nd dev server for the same root+mode (other dev servers may be running)
-      command: `npx vite --port ${FRONTEND_PORT} --strictPort --mode e2e`,
+      command: `next build --webpack && next start -p ${FRONTEND_PORT}`,
       url: `http://localhost:${FRONTEND_PORT}`,
-      env: { VITE_PROXY_TARGET: `http://127.0.0.1:${BACKEND_PORT}` },
+      env: {
+        NEXT_DIST_DIR: ".next-e2e",
+        NEXT_PUBLIC_API_URL: "/",
+        BACKEND_URL: `http://127.0.0.1:${BACKEND_PORT}`,
+      },
       reuseExistingServer: !CI,
-      timeout: 60_000,
+      timeout: 300_000,
+    },
+    {
+      command: `next build --webpack && next start -p ${BROWSER_PORT}`,
+      url: `http://localhost:${BROWSER_PORT}`,
+      env: { NEXT_DIST_DIR: ".next-e2e-browser", NEXT_PUBLIC_API_URL: "" },
+      reuseExistingServer: !CI,
+      timeout: 300_000,
     },
   ],
 });

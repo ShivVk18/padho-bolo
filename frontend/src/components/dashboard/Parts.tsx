@@ -1,6 +1,6 @@
 // Dashboard building blocks: KPI tiles, difficult-word chips, recent attempts, next steps, skeletons.
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "@/lib/router";
 import type { DashboardData, ReadingLanguage } from "@contracts/types";
 import { speaker } from "@/lib/tts";
 import { useI18n } from "@/i18n";

@@ -11,8 +11,8 @@ import { api } from "@/lib/api";
 import type { PracticeChecker, WordAttempt } from "@/lib/practiceEngine";
 import { DEFAULT_PREFS } from "@/lib/prefs";
 import { demoBackend } from "@/lib/service";
-import Home from "@/pages/Home";
-import Practice from "@/pages/Practice";
+import Home from "@/components/app/screens/Home";
+import Practice from "@/components/app/screens/Practice";
 import { AppContext, type AppState } from "@/state/context";
 import { testHealth } from "@/test/fixtures";
 

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router";
 import { useQueryClient } from "@tanstack/react-query";
 import { nextPassageOptions } from "@/lib/queries";
 import { useApp } from "@/state/context";

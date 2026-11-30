@@ -6,7 +6,7 @@ export function ChildReading({ className }: IllustrationProps) {
   return (
     <svg viewBox="0 0 300 300" role="img" aria-label="Illustration: a child sitting and reading a book aloud" className={className}>
       {/* floating letters */}
-      <g fontFamily="'Noto Sans Devanagari', 'Baloo 2', sans-serif" fontWeight="700">
+      <g style={{ fontFamily: "var(--font-reading)" }} fontWeight="700">
         <text x="54" y="70" fontSize="30" fill={ill.periwinkle}>अ</text>
         <text x="218" y="58" fontSize="26" fill={ill.pink}>क</text>
         <text x="236" y="128" fontSize="22" fill={ill.primary}>म</text>

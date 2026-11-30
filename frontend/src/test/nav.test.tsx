@@ -2,11 +2,11 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import type { AttemptDetail, Child, Progress } from "@contracts/types";
-import { AppShell } from "@/components/shell/AppShell";
-import { RouteError as ErrorBoundaryProbe } from "@/components/shell/RouteError";
-import { useBackGuard } from "@/components/shell/useBackGuard";
+import { AppShell } from "@/components/app/shell/AppShell";
+import { RouteError as ErrorBoundaryProbe } from "@/components/app/shell/RouteError";
+import { useBackGuard } from "@/components/app/shell/useBackGuard";
 import { CHILDREN_CACHE_KEY, savePrefs, DEFAULT_PREFS } from "@/lib/prefs";
 import { AppProvider } from "@/state/AppProvider";
 import { useAuth } from "@/lib/auth";
@@ -296,7 +296,11 @@ describe("404 and errors", () => {
       throw new Error("boom");
     }
     const router = createMemoryRouter(
-      [{ element: <AppShell />, children: [{ path: "/x", element: <Boom />, errorElement: <ErrorBoundaryProbe /> }] }],
+      [{ element: (
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          ), children: [{ path: "/x", element: <Boom />, errorElement: <ErrorBoundaryProbe /> }] }],
       { initialEntries: ["/x"] },
     );
     render(
@@ -325,7 +329,11 @@ describe("useBackGuard", () => {
     const router = createMemoryRouter(
       [
         {
-          element: <AppShell />,
+          element: (
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          ),
           children: [
             { path: "/home", element: <p>HOME</p> },
             { path: "/read/:id", element: <Reading onLeave={onLeave} /> },

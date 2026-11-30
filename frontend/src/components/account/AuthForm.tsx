@@ -1,9 +1,9 @@
 // Register / log-in form (v4 parent accounts). Big labelled fields, spoken instructions and errors.
 import { useId, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "@/lib/router";
 import { Owl } from "@/components/decor";
 import { Card, ListenButton, PageContainer } from "@/components/page";
-import { useScreenMeta } from "@/components/shell/screenMeta";
+import { useScreenMeta } from "@/components/app/shell/screenMeta";
 import { NoVoiceNote, Pill } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";

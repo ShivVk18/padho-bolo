@@ -11,9 +11,9 @@ import { api } from "@/lib/api";
 import { DEFAULT_PREFS } from "@/lib/prefs";
 import { demoBackend } from "@/lib/service";
 import { speaker } from "@/lib/tts";
-import Dashboard from "@/pages/Dashboard";
-import DashboardAll from "@/pages/DashboardAll";
-import Settings from "@/pages/Settings";
+import Dashboard from "@/components/app/screens/Dashboard";
+import DashboardAll from "@/components/app/screens/DashboardAll";
+import Settings from "@/components/app/screens/Settings";
 import { AppContext, type AppState } from "@/state/context";
 import { testHealth } from "@/test/fixtures";
 

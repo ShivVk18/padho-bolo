@@ -18,7 +18,7 @@ export function isPcmCaptureSupported(): boolean {
   return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && !!audioContextCtor();
 }
 
-export function workletUrl(base: string = import.meta.env.BASE_URL ?? "/"): string {
+export function workletUrl(base: string = "/"): string {
   return `${base.endsWith("/") ? base : base + "/"}worklets/pcm-capture.js`;
 }
 

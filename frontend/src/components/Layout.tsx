@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ConnectionPill } from "@/components/shell/ConnectionPill";
+import { ConnectionPill } from "@/components/app/shell/ConnectionPill";
 
 /** v2 name for the connection status pill (kept for pages that still import it). */
 export function ModeBadge() {

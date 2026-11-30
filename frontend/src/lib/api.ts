@@ -22,7 +22,23 @@ import type {
 
 import { authToken, useAuth } from "./auth";
 
-export const API_BASE: string = (import.meta.env.VITE_API_URL as string | undefined) || "/api";
+/**
+ * Backend base URL from NEXT_PUBLIC_API_URL (build time):
+ *   unset / ""                 → no backend: Browser mode (Web Speech / in-browser Whisper + IndexedDB)
+ *   "/"                        → same origin (`/api`, e.g. Next.js rewrites to FastAPI in one container)
+ *   "http://localhost:8000"    → that server's `/api` (a trailing `/api` is accepted too)
+ */
+export function apiBaseFrom(raw: string | undefined): string {
+  const v = (raw ?? "").trim().replace(/\/+$/, "");
+  if (raw !== undefined && raw.trim() === "/") return "/api";
+  if (!v) return "";
+  return /\/api$/.test(v) ? v : `${v}/api`;
+}
+
+export const API_BASE: string = apiBaseFrom(process.env.NEXT_PUBLIC_API_URL);
+
+/** false → Browser mode only (no health polling, no requests to a server). */
+export const HAS_BACKEND = API_BASE !== "";
 
 /** Error thrown for any failed request. `status` 0 means the backend was unreachable / timed out. */
 export class ApiClientError extends Error {
@@ -217,6 +233,11 @@ export function pollHealth(
   const fastMs = opts.fastMs ?? 5000;
   const slowMs = opts.slowMs ?? 15000;
   const offlineMs = opts.offlineMs ?? (opts.fastMs !== undefined ? opts.fastMs : 15000);
+  // No backend configured (static / Vercel build): report "unreachable" once → Browser mode.
+  if (!HAS_BACKEND && !opts.check) {
+    const t = setTimeout(() => onChange({ kind: "unreachable" }), 0);
+    return () => clearTimeout(t);
+  }
   const check = opts.check ?? (() => api.health());
   let stopped = false;
   let running = false;

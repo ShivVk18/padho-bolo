@@ -1,7 +1,7 @@
 // Modern "bento" dashboard cards (layout inspired by contemporary analytics dashboards; Padho Bolo palette).
 // Speed bars with the latest reading highlighted, month calendar, AI-style summary, error donut, recent readings.
 import { Bar, BarChart, Cell, Pie, PieChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router";
 import type { DashboardData } from "@contracts/types";
 import { BandChip, ListenButton } from "@/components/page";
 import { useI18n } from "@/i18n";
