@@ -15,6 +15,7 @@ import { feedbackEn, weeklySummary } from "./feedback";
 import type { ListenResult } from "./webspeech";
 import { LOCAL_PASSAGES, pickLocalPassage } from "@/data/passages";
 import { cachedLevel } from "./levelCache";
+import { practiceStory } from "./localStory";
 import { DEMO_CHECK_MS, demoChild, demoPassage, demoProgress, demoResult } from "@/data/demo";
 import { assessLocally } from "./live/offline";
 import { loadChildrenCache, saveChildrenCache } from "./prefs";
@@ -136,22 +137,8 @@ export const serverBackend: Backend = {
   },
 };
 
-function dayKey(d: Date): string {
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
-
-/** Consecutive calendar days (local time) ending today or yesterday with ≥ 1 attempt. */
-export function streakDays(isoDates: string[], today: Date = new Date()): number {
-  const days = new Set(isoDates.map((s) => dayKey(new Date(s))));
-  const cursor = new Date(today);
-  if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
-  let n = 0;
-  while (days.has(dayKey(cursor))) {
-    n++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return n;
-}
+export { streakDays } from "./streak";
+import { streakDays } from "./streak";
 
 export const localBackend: Backend = {
   kind: "local",
@@ -209,10 +196,13 @@ export const localBackend: Backend = {
     const language = readingLangOf(child);
     const mine = await getDb().attempts.where("child_id").equals(child.id).sortBy("started_at");
     const last = mine.filter((a) => (a.language ?? "hi") === language).pop();
+    // Practice words → a story that uses them (reused, or newly written by Gemini when configured).
+    const practice = await practiceStory(child);
+    if (practice && practice.id !== last?.passage_id) return practice;
     return pickLocalPassage(child.grade, last?.passage_id ?? null, Math.random, language, cachedLevel(child.id, language));
   },
   getPassage: async (id) => {
-    const p = LOCAL_PASSAGES.find((x) => String(x.id) === String(id));
+    const p = LOCAL_PASSAGES.find((x) => String(x.id) === String(id)) ?? (await getDb().passages.get(Number(id)));
     if (!p) throw new Error("passage_not_found");
     return p;
   },

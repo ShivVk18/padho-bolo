@@ -6,6 +6,7 @@
 //             compare (lib/practice.isMatch). NOT counted: no mastery update (the parent is told so).
 //   demo    – scripted success after a short pause (no mic).
 //   none    – no mic API at all: the screen shows a friendly note and lets the family listen + move on.
+import { recordPractice } from "./mastery";
 import type { PracticeResult, ReadingLanguage } from "@contracts/types";
 import { api } from "./api";
 import { transcriptMatches } from "./practice";
@@ -117,10 +118,11 @@ export function serverChecker(childId: number, language: ReadingLanguage): Pract
 
 // ---- browser (Web Speech) -------------------------------------------------------------------
 
-export function browserChecker(language: ReadingLanguage): PracticeChecker {
+export function browserChecker(language: ReadingLanguage, childId?: number): PracticeChecker {
   return {
     kind: "browser",
-    counted: false,
+    // Counted on this device (lib/mastery.ts) when we know the child.
+    counted: childId !== undefined,
     start(word) {
       const listener = new BrowserListener();
       let quiet: ReturnType<typeof setTimeout> | undefined;
@@ -159,7 +161,9 @@ export function browserChecker(language: ReadingLanguage): PracticeChecker {
       const done = heardP.then((transcript) => {
         const heard = transcript.trim();
         if (failed && !heard) throw failed;
-        return { correct: transcriptMatches(word, heard), heard };
+        const correct = transcriptMatches(word, heard);
+        if (childId !== undefined) recordPractice(childId, language, word, correct);
+        return { correct, heard };
       });
       return {
         stop: finish,
@@ -219,7 +223,7 @@ export interface CheckerInput {
 export function chooseChecker({ demo, mode, childId, language }: CheckerInput): PracticeChecker {
   if (demo || mode === "demo") return demoChecker();
   if (mode === "server" && isRecordingSupported()) return serverChecker(childId, language);
-  if (isWebSpeechSupported()) return browserChecker(language);
+  if (isWebSpeechSupported()) return browserChecker(language, childId);
   return noChecker;
 }
 

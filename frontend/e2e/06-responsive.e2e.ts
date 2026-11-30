@@ -2,7 +2,7 @@
 // Also: no bottom nav at ≥ 768px, no visible outline on the page heading after navigation,
 // focus ring visible when tabbing, no horizontal page scroll.
 import { expect, test, type Page } from "@playwright/test";
-import { givePrefs, seedChild } from "./helpers";
+import { setupChild } from "./helpers";
 
 async function noSideScroll(page: Page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -12,9 +12,8 @@ async function noSideScroll(page: Page) {
 test.describe("desktop 1280×800", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test("sidebar navigation, top bar, tab titles, keyboard focus", async ({ page, request }) => {
-    const { childId } = await seedChild(request, "दिव्या", true);
-    await givePrefs(page, childId);
+  test("sidebar navigation, top bar, tab titles, keyboard focus", async ({ page }) => {
+    await setupChild(page, "दिव्या");
     await page.goto("/home");
 
     const sidebar = page.getByTestId("sidebar");
@@ -74,9 +73,8 @@ test.describe("desktop 1280×800", () => {
 test.describe("tablet 820×1180", () => {
   test.use({ viewport: { width: 820, height: 1180 }, isMobile: false });
 
-  test("icon rail, no bottom tabs", async ({ page, request }) => {
-    const { childId } = await seedChild(request, "कबीर", false);
-    await givePrefs(page, childId);
+  test("icon rail, no bottom tabs", async ({ page }) => {
+    await setupChild(page, "कबीर");
     await page.goto("/settings");
     await expect(page.getByTestId("icon-rail")).toBeVisible();
     await expect(page.getByTestId("bottom-nav")).toHaveCount(0);
@@ -87,9 +85,8 @@ test.describe("tablet 820×1180", () => {
 });
 
 test.describe("phone 360×800", () => {
-  test("bottom tab navigation, no sidebar", async ({ page, request }) => {
-    const { childId } = await seedChild(request, "सारा", true);
-    await givePrefs(page, childId);
+  test("bottom tab navigation, no sidebar", async ({ page }) => {
+    await setupChild(page, "सारा");
     await page.goto("/home");
     const tabs = page.getByTestId("bottom-nav");
     await expect(tabs).toBeVisible();

@@ -2,6 +2,7 @@
 // Keys come from ./queryKeys (qk). Engine-aware hooks (progress, passage, attempt) work offline via the
 // local engine; server-only hooks (practice, level, dashboard, overview) are disabled while the server
 // is unreachable — check `query.fetchStatus === "idle" && query.isPending` or use `useServerReachable()`.
+import { localDashboard, localOverview } from "./localDashboard";
 import { QueryClient, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { AssessResult, Child, DashboardData, LevelInfo, Overview, Passage, PracticeList, Progress } from "@contracts/types";
 import { api, ApiClientError } from "./api";
@@ -118,4 +119,25 @@ export function useDashboard(child: Child | null): UseQueryResult<DashboardData>
 
 export function useOverview(): UseQueryResult<Overview> {
   return useServerQuery(qk.overview, () => api.overview(), true);
+}
+
+/** Dashboard computed on this device (lib/localDashboard.ts); refreshed every time the screen opens. */
+export function useLocalDashboard(child: Child | null): UseQueryResult<DashboardData> {
+  const lang = readingLangOf(child);
+  return useQuery({
+    queryKey: [...qk.dashboard(child?.id ?? 0, lang), "local"],
+    queryFn: () => localDashboard(child!, lang),
+    enabled: !!child,
+    staleTime: 0,
+  });
+}
+
+/** All children on this device. */
+export function useLocalOverview(children: Child[] | null, enabled: boolean): UseQueryResult<Overview> {
+  return useQuery({
+    queryKey: [...qk.overview, "local", (children ?? []).map((c) => c.id).join(",")],
+    queryFn: () => localOverview(children ?? []),
+    enabled: enabled && !!children,
+    staleTime: 0,
+  });
 }

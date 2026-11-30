@@ -9,11 +9,10 @@ import { demoDashboard } from "@/components/dashboard/demoData";
 import { DashboardSkeleton } from "@/components/dashboard/Parts";
 import { usePullToRefresh } from "@/components/dashboard/usePullToRefresh";
 import { dashboardSource } from "@/components/dashboard/useDashboardSource";
-import { NoVoiceNote, OwlSays, Pill } from "@/components/ui";
 import { useSpeakOnEnter } from "@/hooks/useSpeakOnEnter";
 import { useI18n } from "@/i18n";
 import { ErrorState } from "@/components/app/shell/QueryState";
-import { useDashboard } from "@/lib/queries";
+import { useDashboard, useLocalDashboard } from "@/lib/queries";
 import { readingLangOf } from "@/lib/service";
 import { useApp } from "@/state/context";
 import { Icon } from "@/components/Icon";
@@ -29,14 +28,15 @@ export default function Dashboard() {
   const [range, setRange] = useState<7 | 30>(30);
 
   // disabled by A1's hook while the server is unreachable (and in demo)
-  const q = useDashboard(source === "server" ? child : null);
+  const sq = useDashboard(source === "server" ? child : null);
+  const lq = useLocalDashboard(source === "local" ? child : null);
+  const q = source === "local" ? lq : sq;
   const demo = useMemo(() => (source === "demo" ? demoDashboard(language, child?.name) : null), [source, language, child?.name]);
-  const data = demo ?? (source === "server" ? q.data : undefined);
+  const data = demo ?? (source === "demo" ? undefined : q.data);
 
   const name = child?.name ?? "";
   let spoken = "";
-  if (source === "offline") spoken = t("dash_offline");
-  else if (data) {
+  if (data) {
     spoken =
       data.kpis.total_attempts === 0
         ? t("dash_empty_speak", { name: data.child.name })
@@ -87,21 +87,9 @@ export default function Dashboard() {
         </p>
       )}
 
-      {source === "offline" && (
-        <section className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card" data-testid="dashboard-offline">
-          <OwlSays mood="thinking" size={110}>
-            {t("dash_offline")}
-          </OwlSays>
-          <NoVoiceNote text={t("dash_offline")} />
-          <Pill disabled={starting} onClick={() => void startStory()} icon={<span aria-hidden="true"><Icon name="book" /></span>}>
-            {t("dash_go_read")}
-          </Pill>
-        </section>
-      )}
+      {source !== "demo" && q.isPending && <DashboardSkeleton />}
 
-      {source === "server" && q.isPending && <DashboardSkeleton />}
-
-      {source === "server" && q.isError && !q.data && (
+      {source !== "demo" && q.isError && !q.data && (
         <div data-testid="dashboard-error">
           <ErrorState error={q.error} message={t("dash_error")} onRetry={() => void q.refetch()} />
         </div>

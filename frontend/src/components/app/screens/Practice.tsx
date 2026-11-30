@@ -123,7 +123,7 @@ export default function Practice({ checker: checkerOverride }: { checker?: Pract
     <PageContainer>
       <PageHeader title={t("web_practice_title")} subtitle={t("learn_practiceSpeak")} srOnly={tier === "mobile"} />
       <NoVoiceNote text={speak} />
-      {checker.kind === "browser" && (
+      {checker.kind === "none" && (
         <p role="note" className="rounded-card bg-soft px-4 py-3 text-center text-sm">
           <Icon name="laptop" /> {t("learn_offlineNote")}
         </p>

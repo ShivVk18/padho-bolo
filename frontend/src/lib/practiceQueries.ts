@@ -1,6 +1,8 @@
 // Learning-loop queries that also work offline and in demo mode (Agent 3).
 // Keys extend qk.practice / qk.level with the data source, so invalidateAfterAttempt
 // (prefix ["practice", childId] / ["level", childId]) refreshes them.
+import { levelInfo } from "./levels";
+import { masteredWords } from "./mastery";
 import { rememberLevel } from "./levelCache";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { Child, LevelInfo, PracticeList, ReadingLanguage } from "@contracts/types";
@@ -31,7 +33,7 @@ export async function localPracticeWords(childId: number, language: ReadingLangu
     const attempts = rows
       .filter((a) => (a.language ?? "hi") === language)
       .map((a) => ({ started_at: a.started_at, word_results: a.result.word_results ?? [], long_pauses: a.result.long_pauses ?? [] }));
-    return { language, words: practiceWordsFrom(attempts) };
+    return { language, words: practiceWordsFrom(attempts, new Date(), masteredWords(childId, language)) };
   } catch {
     return { language, words: [] };
   }
@@ -57,13 +59,14 @@ export function useLearnPractice(child: Child | null): UseQueryResult<PracticeLi
   });
 }
 
-/** Level info; offline there is no level engine, so it is only shown when the server (or demo) answers. */
+/** Level info: computed on this device from the stored readings (lib/levels.ts), or demo values. */
 export function useLearnLevel(child: Child | null): UseQueryResult<LevelInfo> {
   const source = useLearnSource(child);
   const lang = readingLangOf(child);
   return useQuery({
     queryKey: [...qk.level(child?.id ?? 0, lang), source],
     queryFn: async (): Promise<LevelInfo> => {
+      if (source === "local") return localLevelInfo(child!, lang);
       if (source === "server") {
         const info = await api.level(child!.id, lang);
         rememberLevel(child!.id, lang, info.level); // offline stories then match the level
@@ -79,6 +82,18 @@ export function useLearnLevel(child: Child | null): UseQueryResult<LevelInfo> {
         rule_en: "Read 3 stories in a row in the green band with 90% accuracy to reach the next level.",
       };
     },
-    enabled: !!child && source !== "local",
+    enabled: !!child,
   });
+}
+
+/** Level of a child on this device (replay of the stored readings; lib/levels.ts). */
+export async function localLevelInfo(child: Child, lang: ReadingLanguage): Promise<LevelInfo> {
+  const rows = await getDb().attempts.where("child_id").equals(child.id).sortBy("started_at");
+  const info = levelInfo(
+    rows.filter((a) => (a.language ?? "hi") === lang).map((a) => ({ band: a.result.band, accuracy: a.result.accuracy })),
+    child.grade,
+    lang,
+  );
+  rememberLevel(child.id, lang, info.level);
+  return info;
 }

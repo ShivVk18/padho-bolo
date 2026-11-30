@@ -26,7 +26,7 @@ describe("first run (browser fallback)", () => {
     const { router } = renderApp("/start");
     expect(await screen.findByText("नमस्ते! मैं उल्लू दीदी हूँ।")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/welcome");
-    expect(screen.getByTestId("connection-pill")).toHaveTextContent("ऑफ़लाइन मोड");
+    expect(screen.getByTestId("connection-pill")).toHaveTextContent("इसी फ़ोन पर");
     await userEvent.click(screen.getByRole("button", { name: /ठीक है, शुरू करें/ }));
     expect(await screen.findByText("बच्चे का नाम क्या है?")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe("/setup"));

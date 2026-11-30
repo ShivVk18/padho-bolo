@@ -23,20 +23,16 @@ const credits: { title: string; items: { name: string; detail: string; href?: st
   {
     title: "Voices and speech",
     items: [
-      {
-        name: "Piper — hi_IN-priyamvada-medium",
-        detail: "Female Hindi voice used by the server. Its training dataset is CC BY-NC-SA 4.0, so the voice is for non-commercial use.",
-        href: "https://huggingface.co/rhasspy/piper-voices",
-      },
-      { name: "Your browser's speech engine", detail: "Speaks feedback when no server voice is available (Web Speech API)." },
+      { name: "Your device's speech engine", detail: "Speaks every message in Hindi (Web Speech API speech synthesis) and, in Chrome, recognises the child's reading unless the in-browser Whisper model is used." },
     ],
   },
   {
     title: "Models",
     items: [
-      { name: "OpenAI Whisper (small / base)", detail: "Speech recognition, MIT licence. Runs on the server (faster-whisper) or in the browser.", href: "https://github.com/openai/whisper" },
+      { name: "OpenAI Whisper small (ONNX)", detail: "Speech recognition running inside the browser, MIT licence.", href: "https://github.com/openai/whisper" },
       { name: "Transformers.js + ONNX Runtime Web", detail: "Runs Whisper and Gemma inside the browser, Apache-2.0 / MIT.", href: "https://huggingface.co/docs/transformers.js" },
       { name: "Gemma 3 1B (ONNX)", detail: "Optional in-browser story writer, under the Gemma Terms of Use.", href: "https://ai.google.dev/gemma/terms" },
+      { name: "Google Gemini (optional)", detail: "Phrases feedback and writes practice stories when the site owner sets an API key. Receives only a first name, the score and tricky words.", href: "https://ai.google.dev/gemini-api/terms" },
     ],
   },
   {

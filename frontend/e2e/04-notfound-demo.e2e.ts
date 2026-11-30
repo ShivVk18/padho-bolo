@@ -1,18 +1,16 @@
 // Friendly 404 and the no-backend demo.
 import { expect, test } from "@playwright/test";
-import { givePrefs, killApi, seedChild } from "./helpers";
+import { setupChild } from "./helpers";
 
-test("404 page → घर जाएँ → home", async ({ page, request }) => {
-  const { childId } = await seedChild(request, "रोहन", false);
-  await givePrefs(page, childId);
+test("404 page → घर जाएँ → home", async ({ page }) => {
+  await setupChild(page, "रोहन");
   await page.goto("/yeh-page-nahin-hai");
   await expect(page.getByTestId("not-found")).toBeVisible();
   await page.getByRole("button", { name: /घर जाएँ/ }).or(page.getByRole("link", { name: /घर जाएँ/ })).first().click();
   await expect(page).toHaveURL(/\/home$/);
 });
 
-test("?demo=1 works with no backend", async ({ page }) => {
-  await killApi(page);
+test("?demo=1 works with no data and no mic", async ({ page }) => {
   await page.goto("/?demo=1");
   await expect(page).toHaveURL(/\/home/);
   // in-app navigation (demo mode lives in app state)

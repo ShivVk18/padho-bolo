@@ -1,6 +1,6 @@
 // The landing page is the front door at `/` and must never disappear behind the app shell again.
 import { expect, test } from "@playwright/test";
-import { givePrefs, newParent, seedChild } from "./helpers";
+import { addChild, setupChild } from "./helpers";
 
 const APP_CHROME = ["sidebar", "icon-rail", "top-bar", "bottom-nav"];
 
@@ -20,27 +20,20 @@ for (const viewport of [
   });
 }
 
-test("'Try the demo' enters the app per state: /register → /welcome → /setup → /home", async ({ page, request }) => {
+test("'Try the demo' enters the app per state: /welcome → /setup → /home", async ({ page }) => {
   const cta = () => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Try the demo" });
-  // fresh visitor (not logged in) → create an account
-  await page.goto("/");
-  await cta().click();
-  await expect(page).toHaveURL(/\/register$/);
-  // logged in, no consent yet → /welcome
-  const who = await newParent(request);
-  const auth = JSON.stringify({ token: who.token, user: who.user });
-  await page.evaluate((a) => localStorage.setItem("padho-bolo:auth", a), auth);
+  // fresh visitor → consent
   await page.goto("/");
   await cta().click();
   await expect(page).toHaveURL(/\/welcome$/);
   // consent given, no child yet → /setup
-  await page.evaluate(() => localStorage.setItem("padho-bolo:prefs", JSON.stringify({ lang: "hi", rate: 1, consent: true, childId: {} })));
+  await page.getByRole("button", { name: /ठीक है, शुरू करें/ }).click();
+  await expect(page).toHaveURL(/\/setup$/);
   await page.goto("/");
   await cta().click();
   await expect(page).toHaveURL(/\/setup$/);
   // with a child → /home
-  const { childId } = await seedChild(request, "तारा", false, who);
-  await page.evaluate((id) => localStorage.setItem("padho-bolo:prefs", JSON.stringify({ lang: "hi", rate: 1, consent: true, childId: { server: id } })), childId);
+  await addChild(page, "तारा");
   await page.goto("/");
   await cta().click();
   await expect(page).toHaveURL(/\/home$/);
@@ -56,9 +49,8 @@ test("/about redirects to /", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/reading coach/i);
 });
 
-test("'About Padho Bolo' in the app opens the landing page (desktop sidebar + phone settings)", async ({ page, request }) => {
-  const { childId } = await seedChild(request, "निधि", false);
-  await givePrefs(page, childId);
+test("'About Padho Bolo' in the app opens the landing page (desktop sidebar + phone settings)", async ({ page }) => {
+  await setupChild(page, "निधि");
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/home");
   await page.getByTestId("sidebar").getByTestId("about-link").click();

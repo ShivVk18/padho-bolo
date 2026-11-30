@@ -25,7 +25,8 @@ import { useDashboard, useNextPassage, useProgress } from "@/lib/queries";
 import { readingLangOf } from "@/lib/service";
 import { useApp } from "@/state/context";
 import { useBrowserAI } from "@/lib/browserAI";
-import { createBrowserStory } from "@/lib/browserAI/story";
+import { createStory } from "@/lib/localStory";
+import { aiAvailable } from "@/lib/ai/client";
 import { Icon } from "@/components/Icon";
 
 function sameDay(a: Date, b: Date): boolean {
@@ -188,14 +189,22 @@ export default function Home() {
   );
 }
 
-/** v4: a brand-new story with the child's practice words, written by the open LLM in this browser. */
+/** A brand-new story with the child's practice words: Gemini (server route) or the open LLM in this browser. */
 function AIStoryButton() {
   const { t } = useI18n();
   const { child, connection, say } = useApp();
   const navigate = useNavigate();
   const llm = useBrowserAI((s) => s.llm);
   const [busy, setBusy] = useState(false);
-  if (llm !== "ready" || !child || connection === "offline" || connection === "demo") return null;
+  const [serverAI, setServerAI] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void aiAvailable().then((ok) => alive && setServerAI(ok));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if ((llm !== "ready" && !serverAI) || !child || connection === "demo") return null;
   return (
     <button
       type="button"
@@ -204,7 +213,7 @@ function AIStoryButton() {
         setBusy(true);
         void say(t("ai_writing"));
         try {
-          const p = await createBrowserStory(child.id);
+          const p = await createStory(child);
           navigate(`/read/${p.id}`);
         } catch {
           void say(t("ai_story_failed"));

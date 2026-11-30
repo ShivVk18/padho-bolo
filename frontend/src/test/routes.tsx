@@ -19,7 +19,6 @@ import Settings from "@/components/app/screens/Settings";
 import Setup from "@/components/app/screens/Setup";
 import Welcome from "@/components/app/screens/Welcome";
 import Onboarding from "@/components/app/screens/Onboarding";
-import { LoginPage, RegisterPage } from "@/components/app/screens/Account";
 
 const errorElement = <RouteError />;
 
@@ -46,8 +45,6 @@ export const routes: RouteObject[] = [
       { index: true, element: <LandingOrDemo landing={<Landing />} />, errorElement },
       // `/start`: smart entry into the app — no consent → /welcome; no child → /setup; else /home.
       { path: "start", element: <IndexRedirect />, errorElement },
-      { path: "register", element: <RegisterPage />, errorElement },
-      { path: "login", element: <LoginPage />, errorElement },
       screen("welcome", <Welcome />, { guard: false }),
       screen("onboarding", <Onboarding />),
       screen("setup", <Setup />, { needChild: false }),

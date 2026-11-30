@@ -1,46 +1,38 @@
-// Refresh-safety: /result/:id and /dashboard load by id after a reload.
+// Refresh-safety and persistence: everything lives in IndexedDB and survives reloads.
 import { expect, test } from "@playwright/test";
-import { givePrefs, seedChild } from "./helpers";
+import { addChild, fakeSpeech, readStory, setupChild } from "./helpers";
 
-test("refresh on /result/:id keeps the result", async ({ page, request }) => {
-  const { childId, attemptId } = await seedChild(request, "कबीर");
-  await givePrefs(page, childId);
-  await page.goto(`/result/${attemptId}`);
-  await expect(page.getByTestId("result")).toBeVisible();
+test("refresh on /result/:id and /dashboard keeps the data", async ({ page }) => {
+  await fakeSpeech(page);
+  await setupChild(page, "कबीर");
+  const url = await readStory(page);
   const cwpm = (await page.getByTestId("cwpm-circle").textContent()) ?? "";
   await page.reload();
-  await expect(page).toHaveURL(new RegExp(`/result/${attemptId}$`));
-  await expect(page.getByTestId("result")).toBeVisible();
+  await expect(page).toHaveURL(url);
   await expect(page.getByTestId("cwpm-circle")).toHaveText(cwpm);
-});
-
-test("refresh on /dashboard keeps the same child", async ({ page, request }) => {
-  const { childId } = await seedChild(request, "मीरा");
-  await givePrefs(page, childId);
   await page.goto("/dashboard");
-  await expect(page.getByTestId("dashboard-header")).toContainText("मीरा");
+  await expect(page.getByTestId("dashboard-header")).toContainText("कबीर");
   await page.reload();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByTestId("dashboard-header")).toContainText("मीरा");
+  await expect(page.getByTestId("dashboard-header")).toContainText("कबीर");
   await expect(page.getByTestId("health-ring")).toBeVisible();
 });
 
-test("new child: friendly empty dashboard → first story", async ({ page, request }) => {
-  const { childId } = await seedChild(request, "ज़ोया", false);
-  await givePrefs(page, childId);
+test("new child: friendly empty dashboard → first story", async ({ page }) => {
+  await setupChild(page, "ज़ोया");
   await page.goto("/dashboard");
   await expect(page.getByTestId("dashboard-empty")).toBeVisible();
   await page.getByRole("button", { name: /पहली कहानी पढ़ें/ }).click();
   await expect(page).toHaveURL(/\/read\/\d+$/);
 });
 
-test("all-children overview opens a child's dashboard", async ({ page, request }) => {
-  const { childId } = await seedChild(request, "ईशा");
-  await givePrefs(page);
+test("two children: the overview opens each child's dashboard", async ({ page }) => {
+  await setupChild(page, "ईशा");
+  await page.goto("/setup");
+  await addChild(page, "आरव", 2);
   await page.goto("/dashboard/all");
-  const row = page.locator(`[data-testid="overview-row"][data-child="${childId}"]`);
-  await expect(row).toBeVisible();
-  await row.click();
+  const rows = page.getByTestId("overview-row");
+  await expect(rows).toHaveCount(2);
+  await rows.filter({ hasText: "ईशा" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByTestId("dashboard-header")).toContainText("ईशा");
 });

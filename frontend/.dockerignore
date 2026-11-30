@@ -1,10 +1,10 @@
 node_modules
 .next
-.next*
+.next-*
 test-results
 playwright-report
-coverage
 *.tsbuildinfo
-next-env.d.ts
 .env*
-.vercel
+!.env.example
+public/sw.js
+public/swe-worker-*.js

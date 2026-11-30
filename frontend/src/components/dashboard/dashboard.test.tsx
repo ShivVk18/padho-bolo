@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { Child, DashboardData, OverviewChild } from "@contracts/types";
 import { HealthRing } from "@/components/dashboard/HealthRing";
 import { demoDashboard, demoOverview } from "@/components/dashboard/demoData";
-import { HEALTH_COLOR, overallKey, sortFilterOverview } from "@/components/dashboard/format";
+import { HEALTH_COLOR, sortFilterOverview } from "@/components/dashboard/format";
 import { api } from "@/lib/api";
 import { DEFAULT_PREFS } from "@/lib/prefs";
 import { demoBackend } from "@/lib/service";
@@ -176,10 +176,10 @@ describe("Dashboard screen", () => {
     await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(before));
   });
 
-  it("offline: friendly note, no request", async () => {
+  it("on this device: computed from IndexedDB, no request", async () => {
     const spy = vi.spyOn(api, "dashboard");
     renderAt("/dashboard", state({ mode: "browser", connection: "offline", health: { kind: "unreachable" } }), <Dashboard />);
-    expect(screen.getByTestId("dashboard-offline")).toBeInTheDocument();
+    expect(await screen.findByTestId("dashboard-empty")).toBeInTheDocument();
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -217,24 +217,14 @@ describe("Overview", () => {
 });
 
 describe("Settings", () => {
-  it("shows server status in friendly words", async () => {
-    vi.spyOn(api, "health").mockResolvedValue(testHealth({ status: "degraded", whisper: "loading", llm: "available", asr_mock: true, uptime_sec: 7200 }));
+  it("says whether Gemini wording is on (from /api/ai/status)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ llm: false, model: null }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
     renderAt("/settings", state(), <Settings />);
-    expect(await screen.findByTestId("srv-whisper")).toHaveAttribute("data-dot", "wait");
-    expect(screen.getByTestId("srv-backend")).toHaveAttribute("data-dot", "ok");
-    expect(screen.getByTestId("srv-llm")).toHaveAttribute("data-dot", "ok");
-    expect(screen.getByTestId("srv-db")).toHaveAttribute("data-dot", "ok");
-    expect(screen.getByTestId("srv-mock")).toBeInTheDocument();
-    expect(screen.getByTestId("srv-version")).toHaveTextContent("2 घंटे");
-    expect(screen.getByTestId("server-overall")).toHaveTextContent("तैयार हो रही");
-    expect(screen.queryByRole("button", { name: /^← / })).not.toBeInTheDocument();
-  });
-
-  it("reports an unreachable server", async () => {
-    vi.spyOn(api, "health").mockRejectedValue(new Error("down"));
-    renderAt("/settings", state(), <Settings />);
-    await waitFor(() => expect(screen.getByTestId("srv-backend")).toHaveAttribute("data-dot", "bad"));
-    expect(overallKey(null)).toBe("dash_srv_unreachable");
+    await waitFor(() => expect(screen.getByTestId("ai-cloud")).toHaveAttribute("data-state", "off"));
+    expect(screen.getByTestId("ai-cloud")).toHaveTextContent("LLM_API_KEY");
+    expect(fetchMock).toHaveBeenCalledWith("/api/ai/status", expect.anything());
+    vi.unstubAllGlobals();
   });
 
   it("deletes only after a spoken double confirm", async () => {

@@ -28,7 +28,7 @@
         "./src/*"
       ],
       "@contracts/*": [
-        "../contracts/*"
+        "./contracts/*"
       ]
     },
     "types": [
@@ -47,7 +47,9 @@
     ".next-e2e/types/**/*.ts",
     ".next-e2e/dev/types/**/*.ts",
     ".next-e2e-browser/types/**/*.ts",
-    ".next-e2e-browser/dev/types/**/*.ts"
+    ".next-e2e-browser/dev/types/**/*.ts",
+    ".next-devcheck/types/**/*.ts",
+    ".next-devcheck/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

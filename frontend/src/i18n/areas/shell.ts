@@ -16,7 +16,7 @@ export const shellHi = {
 
   nav_conn_online: "जुड़ा है",
   nav_conn_starting: "सर्वर शुरू हो रहा है",
-  nav_conn_offline: "ऑफ़लाइन मोड",
+  nav_conn_offline: "इसी फ़ोन पर",
   nav_conn_demo: "डेमो",
 
   nav_title_welcome: "नमस्ते",
@@ -74,7 +74,7 @@ export const shellEn: Record<keyof typeof shellHi, string> = {
 
   nav_conn_online: "Connected",
   nav_conn_starting: "Server is starting",
-  nav_conn_offline: "Offline mode",
+  nav_conn_offline: "On this device",
   nav_conn_demo: "Demo",
 
   nav_title_welcome: "Welcome",

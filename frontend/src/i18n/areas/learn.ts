@@ -49,7 +49,7 @@ export const learnHi = {
   learn_retry: "फिर से कोशिश करें",
   learn_checkError: "आवाज़ समझ नहीं आई। फिर से बोलो।",
   learn_micDenied: "माइक की अनुमति दीजिए, फिर बोलो।",
-  learn_offlineNote: "सर्वर नहीं है, इसलिए ब्राउज़र ही सुन रहा है। यह अभ्यास गिना नहीं जाएगा।",
+  learn_offlineNote: "इस ब्राउज़र में आवाज़-पहचान नहीं है, इसलिए यह अभ्यास गिना नहीं जाएगा।",
   learn_noMicNote: "इस ब्राउज़र में बोलकर अभ्यास नहीं हो सकता। शब्द सुनिए और साथ में बोलिए।",
   learn_progressDots: "{done} / {total} शब्द हो गए",
 } as const;
@@ -99,7 +99,7 @@ export const learnEn: Record<keyof typeof learnHi, string> = {
   learn_retry: "Try again",
   learn_checkError: "I could not hear that. Say it again.",
   learn_micDenied: "Please allow the microphone, then say it.",
-  learn_offlineNote: "No server right now, so the browser is listening. This practice will not be counted.",
+  learn_offlineNote: "This browser can't recognise speech, so this practice will not be counted.",
   learn_noMicNote: "Speaking practice does not work in this browser. Listen to the word and say it together.",
   learn_progressDots: "{done} / {total} words done",
 };

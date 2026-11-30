@@ -1,102 +1,90 @@
-// Shared E2E helpers. Talk to the backend directly (API_URL) for fast, deterministic setup.
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+// Shared E2E helpers for the Next.js-only app (everything is stored in the browser).
+import { expect, type Page } from "@playwright/test";
 
-export const API_URL = `http://127.0.0.1:${process.env.E2E_BACKEND_PORT ?? 8104}/api`;
-
-/** A tiny valid 16 kHz mono PCM WAV (2 s of a quiet tone). ASR_MOCK ignores the content; ffmpeg must decode it. */
-export function wavBuffer(seconds = 2, rate = 16000): Buffer {
-  const n = seconds * rate;
-  const buf = Buffer.alloc(44 + n * 2);
-  buf.write("RIFF", 0);
-  buf.writeUInt32LE(36 + n * 2, 4);
-  buf.write("WAVE", 8);
-  buf.write("fmt ", 12);
-  buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(1, 20);
-  buf.writeUInt16LE(1, 22);
-  buf.writeUInt32LE(rate, 24);
-  buf.writeUInt32LE(rate * 2, 28);
-  buf.writeUInt16LE(2, 32);
-  buf.writeUInt16LE(16, 34);
-  buf.write("data", 36);
-  buf.writeUInt32LE(n * 2, 40);
-  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin((i / rate) * 2 * Math.PI * 440) * 3000), 44 + i * 2);
-  return buf;
-}
-
-export interface Seeded {
-  childId: number;
-  attemptId: number;
-}
-
-export interface Parent {
-  token: string;
-  user: { id: number; name: string; login: string; created_at: string };
-}
-
-/** v4 accounts: register a brand-new parent through the API. */
-export async function newParent(request: APIRequestContext, name = "ई2ई माँ"): Promise<Parent> {
-  const login = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.org`;
-  const r = await request.post(`${API_URL}/auth/register`, { data: { name, login, password: "e2e-password-1" } });
-  expect(r.ok(), await r.text()).toBeTruthy();
-  return (await r.json()) as Parent;
-}
-
-let shared: Promise<Parent> | null = null;
-/** One parent shared by the specs in this worker (their children never collide with other parents'). */
-export function parent(request: APIRequestContext): Promise<Parent> {
-  shared ??= newParent(request, "टेस्ट माँ");
-  return shared;
-}
-
-export async function authHeaders(request: APIRequestContext, who?: Parent): Promise<Record<string, string>> {
-  return { Authorization: `Bearer ${(who ?? (await parent(request))).token}` };
-}
-
-export async function deleteAllChildren(request: APIRequestContext, who?: Parent): Promise<void> {
-  const headers = await authHeaders(request, who);
-  const res = await request.get(`${API_URL}/children`, { headers });
-  for (const c of (await res.json()) as { id: number }[]) await request.delete(`${API_URL}/children/${c.id}`, { headers });
-}
-
-/** Creates a child (owned by the shared parent) and optionally one scored attempt through the real API (ASR_MOCK). */
-export async function seedChild(request: APIRequestContext, name = "आरव", withAttempt = true, who?: Parent): Promise<Seeded> {
-  const headers = await authHeaders(request, who);
-  const c = await request.post(`${API_URL}/children`, { data: { name, grade: 2, avatar: "lion", reading_language: "hi" }, headers });
-  expect(c.ok()).toBeTruthy();
-  const child = (await c.json()) as { id: number };
-  if (!withAttempt) return { childId: child.id, attemptId: 0 };
-  const p = (await (await request.get(`${API_URL}/passages/next?child_id=${child.id}`, { headers })).json()) as { id: number };
-  const r = await request.post(`${API_URL}/assess`, {
-    headers,
-    multipart: {
-      child_id: String(child.id),
-      passage_id: String(p.id),
-      audio: { name: "reading.wav", mimeType: "audio/wav", buffer: wavBuffer() },
-    },
+/**
+ * A scripted SpeechRecognition (Chrome's Web Speech API is not available headless): when the app starts
+ * listening, it "reads" the passage on screen word by word. `window.__pbSkip = n` drops every n-th word
+ * (so the reading has mistakes and practice words).
+ */
+export async function fakeSpeech(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    type Handler = ((e: unknown) => void) | null;
+    class FakeRecognition {
+      lang = "hi-IN";
+      continuous = true;
+      interimResults = true;
+      maxAlternatives = 1;
+      onresult: Handler = null;
+      onerror: Handler = null;
+      onend: (() => void) | null = null;
+      private timer: ReturnType<typeof setInterval> | undefined;
+      private static said = 0;
+      start() {
+        const w = window as unknown as { __pbSkip?: number };
+        // The passage renders one <span> per word (no text spaces between them).
+        const spans = [...document.querySelectorAll('[data-testid="live-passage"] span')].map((el) => el.textContent ?? "");
+        const text = spans.length ? spans.join(" ") : (document.querySelector('[data-testid="practice-word"]')?.textContent ?? "");
+        const words = text.replace(/[।,?!.]/g, " ").split(/\s+/).filter(Boolean);
+        const results: { isFinal: boolean; 0: { transcript: string; confidence: number }; length: number }[] = [];
+        let i = FakeRecognition.said;
+        setTimeout(() => {
+          this.timer = setInterval(() => {
+            if (i >= words.length) return clearInterval(this.timer);
+            const word = words[i++];
+            FakeRecognition.said = i;
+            if (w.__pbSkip && i % w.__pbSkip === 0) return;
+            results.push({ isFinal: true, 0: { transcript: word, confidence: 0.9 }, length: 1 });
+            this.onresult?.({ resultIndex: results.length - 1, results });
+          }, 60);
+        }, 200);
+      }
+      stop() {
+        clearInterval(this.timer);
+        FakeRecognition.said = 0;
+        setTimeout(() => this.onend?.(), 10);
+      }
+      abort() {
+        this.stop();
+      }
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = FakeRecognition;
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
   });
-  expect(r.ok(), await r.text()).toBeTruthy();
-  const a = (await r.json()) as { attempt_id: number };
-  return { childId: child.id, attemptId: a.attempt_id };
 }
 
-/** Logged in as the shared parent (or `who`), consent given, the child selected — before the app loads. */
-export async function givePrefs(page: Page, childId?: number, who?: Parent | null): Promise<void> {
-  const session = who === null ? null : (who ?? (await parent(page.request)));
-  await page.addInitScript(
-    ([id, auth]) => {
-      const prefs = { lang: "hi", rate: 1, consent: true, childId: id ? { server: id, local: id } : {} };
-      window.localStorage.setItem("padho-bolo:prefs", JSON.stringify(prefs));
-      if (auth) window.localStorage.setItem("padho-bolo:auth", auth);
-    },
-    [childId ?? 0, session ? JSON.stringify({ token: session.token, user: session.user }) : ""] as const,
-  );
+/** Consent → setup a child (grade, Hindi, first avatar) → onboarding skipped → /home. */
+export async function setupChild(page: Page, name = "अनु", grade = 1): Promise<void> {
+  await page.goto("/start");
+  await expect(page).toHaveURL(/\/welcome$/);
+  await page.getByRole("button", { name: /ठीक है, शुरू करें/ }).click();
+  await addChild(page, name, grade);
 }
 
-/** Makes every /api request fail, as if the backend were down. */
-export async function killApi(page: Page): Promise<void> {
-  await page.route("**/api/**", (route) => route.abort("connectionrefused"));
-  await page.routeWebSocket(/\/api\/ws\//, (ws) => ws.close());
+/** On /setup: name → grade → Hindi → avatar; finishes onboarding if it appears. */
+export async function addChild(page: Page, name: string, grade = 1): Promise<void> {
+  await expect(page).toHaveURL(/\/setup$/);
+  const setup = page.getByTestId("setup");
+  await setup.getByRole("textbox").fill(name);
+  await setup.getByRole("button", { name: /आगे/ }).click();
+  await setup.getByRole("button", { name: new RegExp(`कक्षा ${grade}`) }).click();
+  await setup.getByRole("radio", { name: /हिंदी/ }).first().click();
+  await setup.locator(".grid button").first().click();
+  await expect(page).toHaveURL(/\/(onboarding|home)$/);
+  if (page.url().endsWith("/onboarding")) await page.goto("/home");
+  await expect(page).toHaveURL(/\/home$/);
+}
+
+/** From /home: start today's story, let the fake voice read it, stop → result. Returns the result URL. */
+export async function readStory(page: Page): Promise<string> {
+  await page.getByRole("button", { name: /आज की कहानी पढ़ें/ }).first().click();
+  await expect(page).toHaveURL(/\/read\/\d+$/);
+  await page.getByRole("button", { name: /शुरू करें/ }).click();
+  await expect(page.getByRole("button", { name: /रुकें/ })).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(3500);
+  await page.getByRole("button", { name: /रुकें/ }).click();
+  await expect(page).toHaveURL(/\/result\/[^/]+$/, { timeout: 30_000 });
+  await expect(page.getByTestId("result")).toBeVisible();
+  return page.url();
 }
 
 export function bottomNav(page: Page) {

@@ -1,5 +1,12 @@
 # Frontend migration: Vite + React Router → Next.js 16 (App Router)
 
+> **Update — Next.js only.** After the migration the FastAPI backend was removed. The app is now a single Next.js
+> app: scoring, speech recognition, levels, practice mastery and the dashboard run in the browser (IndexedDB), and
+> the only server code is three optional route handlers for Gemini wording (`src/app/api/ai/*`). Accounts, server
+> Whisper, the Piper voice and the live WebSocket are gone; `contracts/` moved into `frontend/contracts/`. The
+> sections below describe the Vite → Next.js step; anything about `NEXT_PUBLIC_API_URL`, `BACKEND_URL`, the backend
+> E2E project or the Hugging Face two-process container is historical. See the README for the current setup.
+
 The frontend in `frontend/` is now a Next.js 16 app (App Router, webpack build). It is the same
 product with the same screens, scoring, copy, design tokens and backend API contract. The last Vite
 version is tagged `vite-final`.

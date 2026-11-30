@@ -1,16 +1,15 @@
 // "पढ़ना रोकें?" while recording, on the real Next.js router: browser/hardware back and in-app links
-// are held until the parent answers; नहीं keeps the reading, हाँ leaves.
+// are held until the parent answers (readings use the scripted voice, e2e/helpers.ts); नहीं keeps the reading, हाँ leaves.
 import { expect, test } from "@playwright/test";
-import { givePrefs, seedChild } from "./helpers";
+import { fakeSpeech, setupChild } from "./helpers";
 
-test("browser back while recording asks first; नहीं stays, हाँ leaves", async ({ page, request }) => {
-  const { childId } = await seedChild(request, "मीरा", false);
-  await givePrefs(page, childId);
+test("browser back while recording asks first; नहीं stays, हाँ leaves", async ({ page }) => {
+  await fakeSpeech(page);
+  await setupChild(page, "मीरा");
   await page.goto("/home");
   await page.getByRole("button", { name: /आज की कहानी पढ़ें/ }).first().click();
   await expect(page).toHaveURL(/\/read\/\d+$/);
   const readUrl = page.url();
-  await expect(page.getByTestId("connection-pill")).toHaveAttribute("data-connection", "online");
   await page.getByRole("button", { name: /शुरू करें/ }).click();
   await expect(page.getByRole("button", { name: /रुकें/ })).toBeVisible({ timeout: 15_000 });
 
@@ -31,26 +30,25 @@ test("browser back while recording asks first; नहीं stays, हाँ lea
   await expect(page).toHaveURL(/\/home$/);
 });
 
-async function startReading(page: import("@playwright/test").Page, request: import("@playwright/test").APIRequestContext, name: string) {
-  const { childId } = await seedChild(request, name, false);
-  await givePrefs(page, childId);
+async function startReading(page: import("@playwright/test").Page, name: string) {
+  await fakeSpeech(page);
+  await setupChild(page, name);
   await page.goto("/home");
   await page.getByRole("button", { name: /आज की कहानी पढ़ें/ }).first().click();
   await expect(page).toHaveURL(/\/read\/\d+$/);
   const readUrl = page.url();
-  await expect(page.getByTestId("connection-pill")).toHaveAttribute("data-connection", "online");
   await page.getByRole("button", { name: /शुरू करें/ }).click();
   await expect(page.getByRole("button", { name: /रुकें/ })).toBeVisible({ timeout: 15_000 });
   return readUrl;
 }
 
-test("browser back while recording → हाँ really leaves (even on a slow phone)", async ({ page, request }) => {
+test("browser back while recording → हाँ really leaves (even on a slow phone)", async ({ page }) => {
   // Slow history traversal, like a busy phone: the approved step must not be blocked again.
   await page.addInitScript(() => {
     const go = history.go.bind(history);
     history.go = (d?: number) => void setTimeout(() => go(d), 40);
   });
-  await startReading(page, request, "तारा");
+  await startReading(page, "तारा");
   await page.goBack({ waitUntil: "commit" }).catch(() => {});
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("पढ़ना रोकें?");
@@ -64,9 +62,9 @@ test("browser back while recording → हाँ really leaves (even on a slow p
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("browser forward while recording is held too; नहीं keeps URL and screen together", async ({ page, request }) => {
-    const { childId } = await seedChild(request, "गीता", false);
-    await givePrefs(page, childId);
+  test("browser forward while recording is held too; नहीं keeps URL and screen together", async ({ page }) => {
+    await fakeSpeech(page);
+    await setupChild(page, "गीता");
     await page.goto("/home");
     await page.getByRole("button", { name: /आज की कहानी पढ़ें/ }).first().click();
     await expect(page).toHaveURL(/\/read\/\d+$/);
@@ -76,8 +74,7 @@ test.describe("desktop", () => {
     await expect(page).toHaveURL(/\/settings$/);
     await page.goBack();
     await expect(page).toHaveURL(readUrl);
-    await expect(page.getByTestId("connection-pill")).toHaveAttribute("data-connection", "online");
-    await page.getByRole("button", { name: /शुरू करें/ }).click();
+      await page.getByRole("button", { name: /शुरू करें/ }).click();
     await expect(page.getByRole("button", { name: /रुकें/ })).toBeVisible({ timeout: 15_000 });
 
     await page.goForward({ waitUntil: "commit" }).catch(() => {});

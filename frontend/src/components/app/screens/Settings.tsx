@@ -1,6 +1,7 @@
-// /settings — reading language, app language, speech rate, server status, delete data (Agent 4).
+// /settings — reading language, app language, speech rate, AI status, delete data.
 import { Link, useNavigate } from "@/lib/router";
-import { DeleteAllData, ServerStatusPanel } from "@/components/dashboard/ServerStatus";
+import { DeleteAllData } from "@/components/dashboard/ServerStatus";
+import { AIStatusCard } from "@/components/AIStatusCard";
 import { LangToggle } from "@/components/LangToggle";
 import { ReadingLangSwitch } from "@/components/ReadingLang";
 import { useScreenMeta } from "@/components/app/shell/screenMeta";
@@ -15,7 +16,7 @@ import { Icon } from "@/components/Icon";
 
 export default function Settings() {
   const { t } = useI18n();
-  const { prefs, updatePrefs, demo, exitDemo, say, mode, child, children, user, logout } = useApp();
+  const { prefs, updatePrefs, demo, exitDemo, say, mode, child, children } = useApp();
   const navigate = useNavigate();
   const spoken = t("settingsSpeak");
   useScreenMeta({ title: t("settings"), speak: spoken });
@@ -67,26 +68,6 @@ export default function Settings() {
         </Pill>
       </section>
 
-      {user && (
-        <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6" data-testid="settings-account">
-          <h2 className="font-heading text-xl font-semibold"><Icon name="user" /> {t("acc_section")}</h2>
-          <p className="font-heading text-lg">{t("acc_signed_in_as", { name: user.name, login: user.login })}</p>
-          <Pill
-            tone="soft"
-            className="self-start"
-            icon={<span aria-hidden="true"><Icon name="logout" /></span>}
-            onClick={async () => {
-              await logout();
-              void say(t("acc_logout_speak"));
-              navigate("/login", { replace: true });
-            }}
-            data-testid="logout"
-          >
-            {t("acc_logout")}
-          </Pill>
-        </section>
-      )}
-
       {children && children.length > 0 && (
         <section className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card md:p-6" data-testid="settings-children">
           <h2 className="font-heading text-xl font-semibold"><Icon name="users" /> {t("web_settings_children")}</h2>
@@ -131,7 +112,7 @@ export default function Settings() {
       </Link>
       </div>
       <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-24 lg:col-span-5">
-        <ServerStatusPanel />
+        <AIStatusCard />
         <BrowserAICard />
       </div>
       </div>

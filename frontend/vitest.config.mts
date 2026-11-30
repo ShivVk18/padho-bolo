@@ -11,12 +11,12 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@\/lib\/router$/, replacement: r("./src/test/router-adapter.tsx") },
-      { find: /^@contracts\//, replacement: r("../contracts/") },
+      { find: /^@contracts\//, replacement: r("./contracts/") },
       { find: /^@\//, replacement: r("./src/") },
     ],
   },
   define: {
-    // Unit tests talk to a (mocked) same-origin backend at /api, like the Vite build did.
+    // The client's dormant server-engine code is still unit-tested against a mocked /api.
     "process.env.NEXT_PUBLIC_API_URL": JSON.stringify("/"),
   },
   test: {
