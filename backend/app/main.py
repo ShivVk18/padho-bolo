@@ -28,8 +28,9 @@ async def lifespan(_: FastAPI):
     if settings.ASR_PRELOAD:
         asr.start_background_load()  # /api/health reports "loading" until ready
     live.start()  # fast live model in the background (A2; no-op with ASR_MOCK / LIVE_ENABLED=0 / no preload)
-    log.info("Padho Bolo backend %s started (whisper=%s, live=%s, mock=%s, llm=%s/%s)", settings.VERSION,
-             settings.WHISPER_MODEL, settings.LIVE_WHISPER_MODEL, settings.ASR_MOCK, "on" if settings.LLM_ENABLED else "off", settings.OLLAMA_MODEL)
+    log.info("Padho Bolo backend %s started (whisper=%s, live=%s, mock=%s, llm=%s/%s/%s)", settings.VERSION,
+             settings.WHISPER_MODEL, settings.LIVE_WHISPER_MODEL, settings.ASR_MOCK,
+             "on" if settings.LLM_ENABLED else "off", settings.llm_provider, settings.llm_model)
     yield
     live.shutdown()
 

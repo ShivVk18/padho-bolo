@@ -25,6 +25,13 @@ from app.config import settings
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def _local_llm_only(monkeypatch):
+    """Tests mock Ollama; a real LLM_API_KEY in the developer's shell must never switch providers."""
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "ollama")
+    monkeypatch.setattr(settings, "LLM_API_KEY", None)
+
+
 @pytest.fixture(scope="session")
 def audio_files(tmp_path_factory):
     d = tmp_path_factory.mktemp("audio")

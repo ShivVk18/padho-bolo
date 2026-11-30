@@ -1,6 +1,6 @@
 """Spoken Hindi feedback for parents (Agent 2).
 
-The optional local LLM (Ollama) only *phrases* feedback; every number it may
+The optional LLM (local Ollama, or a hosted OpenAI-compatible API such as Gemini) only *phrases* feedback; every number it may
 mention is computed by deterministic code and passed in explicitly. LLM output
 is validated and any failure (unreachable, timeout, English, wrong/missing
 number, too long) falls back to deterministic Hindi templates.
@@ -35,10 +35,13 @@ _DEVANAGARI_DIGITS = str.maketrans("0123456789", "०१२३४५६७८९
 
 
 # ---------------------------------------------------------------------------
-# Ollama plumbing
+# LLM plumbing: local Ollama or any OpenAI-compatible API (Gemini, Groq, ...)
 # ---------------------------------------------------------------------------
 
 def _client(timeout: float) -> httpx.Client:
+    if settings.llm_provider == "openai":
+        return httpx.Client(base_url=settings.LLM_BASE_URL.rstrip("/"), timeout=timeout, transport=_transport,
+                            headers={"Authorization": f"Bearer {settings.LLM_API_KEY or ''}"})
     return httpx.Client(base_url=settings.OLLAMA_URL.rstrip("/"), timeout=timeout, transport=_transport)
 
 
@@ -52,6 +55,14 @@ def _mark(ok: bool) -> None:
         _health_cache.update(t=time.monotonic(), ok=ok)
 
 
+def _cached() -> bool | None:
+    """The cached health result if it is still fresh, else None."""
+    with _health_lock:
+        if _health_cache["t"] > 0 and time.monotonic() - _health_cache["t"] < HEALTH_TTL_SEC:
+            return bool(_health_cache["ok"])
+    return None
+
+
 def _model_listed(tags: dict, wanted: str) -> bool:
     candidates = {wanted} if ":" in wanted else {wanted, f"{wanted}:latest"}
     for m in tags.get("models") or []:
@@ -63,13 +74,21 @@ def _model_listed(tags: dict, wanted: str) -> bool:
 
 
 def llm_available(force: bool = False) -> bool:
-    """True if Ollama answers /api/tags and lists OLLAMA_MODEL. Cached for ~30 s."""
+    """True if the configured LLM can be used. Cached for ~30 s.
+
+    Ollama: probes /api/tags and checks OLLAMA_MODEL is pulled.
+    OpenAI-compatible API: available whenever a key is set, unless a call failed in the last ~30 s
+    (no probe request, so free-tier quota is spent only on real generations).
+    """
     if not settings.LLM_ENABLED:
         return False
-    with _health_lock:
-        fresh = time.monotonic() - _health_cache["t"] < HEALTH_TTL_SEC and _health_cache["t"] > 0
-        if fresh and not force:
-            return bool(_health_cache["ok"])
+    cached = None if force else _cached()
+    if settings.llm_provider == "openai":
+        if not settings.LLM_API_KEY:
+            return False
+        return True if cached is None else cached
+    if cached is not None:
+        return cached
     ok = False
     try:
         with _client(HEALTH_TIMEOUT_SEC) as c:
@@ -82,11 +101,33 @@ def llm_available(force: bool = False) -> bool:
     return ok
 
 
-def ollama_generate(prompt: str, temperature: float = 0.2, num_predict: int = 160,
-                    system: str | None = None) -> str | None:
-    """One non-streaming generation. Returns None on ANY failure (never raises)."""
-    if not llm_available():
+def _reasoning_effort() -> str | None:
+    if settings.LLM_REASONING_EFFORT:
+        return settings.LLM_REASONING_EFFORT
+    # Gemini 2.5+ "thinks" by default, which would use up the small max_tokens budget.
+    return "none" if "generativelanguage.googleapis.com" in settings.LLM_BASE_URL else None
+
+
+def _openai_generate(c: httpx.Client, prompt: str, temperature: float, num_predict: int,
+                     system: str | None) -> str | None:
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
+    payload: dict[str, Any] = {"model": settings.LLM_MODEL, "messages": messages,
+                               "temperature": temperature, "max_tokens": num_predict}
+    effort = _reasoning_effort()
+    if effort:
+        payload["reasoning_effort"] = effort
+    r = c.post("/chat/completions", json=payload)
+    r.raise_for_status()
+    choice = (r.json().get("choices") or [{}])[0]
+    if choice.get("finish_reason") == "length":
+        log.info("LLM output was cut off at max_tokens; using template")
         return None
+    text = (choice.get("message") or {}).get("content")
+    return text if isinstance(text, str) else None
+
+
+def _ollama_generate(c: httpx.Client, prompt: str, temperature: float, num_predict: int,
+                     system: str | None) -> str | None:
     payload: dict[str, Any] = {
         "model": settings.OLLAMA_MODEL,
         "prompt": prompt,
@@ -95,16 +136,31 @@ def ollama_generate(prompt: str, temperature: float = 0.2, num_predict: int = 16
     }
     if system:
         payload["system"] = system
+    r = c.post("/api/generate", json=payload)
+    r.raise_for_status()
+    text = r.json().get("response")
+    return text if isinstance(text, str) else None
+
+
+def llm_generate(prompt: str, temperature: float = 0.2, num_predict: int = 160,
+                 system: str | None = None) -> str | None:
+    """One non-streaming generation. Returns None on ANY failure (never raises)."""
+    if not llm_available():
+        return None
+    provider = settings.llm_provider
+    gen = _openai_generate if provider == "openai" else _ollama_generate
     try:
         with _client(settings.LLM_TIMEOUT_SEC) as c:
-            r = c.post("/api/generate", json=payload)
-            r.raise_for_status()
-            text = r.json().get("response")
-            return text if isinstance(text, str) else None
-    except Exception as e:  # noqa: BLE001 — timeout, connection, bad JSON...
-        log.info("Ollama generate failed (%s); using template", type(e).__name__)
+            text = gen(c, prompt, temperature, num_predict, system)
+    except Exception as e:  # noqa: BLE001 — timeout, connection, 429 quota, bad JSON...
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        log.info("LLM (%s) generate failed (%s%s); using template", provider, type(e).__name__,
+                 f" {status}" if status else "")
         _mark(False)  # don't wait LLM_TIMEOUT_SEC again for the next ~30 s
         return None
+    if provider == "openai" and text is not None:
+        _mark(True)
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -158,7 +214,7 @@ def is_valid_hindi(text: str, required_number: int | None, max_words: int = MAX_
 
 
 def _llm_or_none(prompt: str, required_number: int | None) -> str | None:
-    raw = ollama_generate(prompt, system=_SYSTEM)
+    raw = llm_generate(prompt, system=_SYSTEM)
     if raw is None:
         return None
     text = clean_llm_text(raw)

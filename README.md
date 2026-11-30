@@ -250,7 +250,7 @@ English 20–40 · 30–60 · 40–80.
 | Live highlighting | Yes | Whisper on the server, or Whisper in the browser if enabled |
 | Scoring, levels, health score | **No** | Deterministic, tested code — no model ever computes or changes a number |
 | Spoken messages | Yes | Piper (open-source Hindi voice) on the server; browser voice as fallback |
-| Feedback wording | Optional | Local Ollama rephrases the facts; validated, falls back to templates |
+| Feedback wording | Optional | Gemini/Groq (with `LLM_API_KEY`) or local Ollama rephrases the facts; validated, falls back to templates |
 | New stories | Optional | Gemma in the browser (or Ollama on the server); validated before anyone reads them |
 
 ## Configuration
@@ -272,7 +272,10 @@ Every setting has a working default; set environment variables only to change th
 | `SESSION_DAYS` | `60` | Login session length |
 | `DATABASE_URL` | `sqlite:///./data/padho.db` | SQLite or PostgreSQL |
 | `CORS_ORIGINS` | `*` | Comma-separated origins when the web app is hosted elsewhere |
-| `LLM_ENABLED` / `OLLAMA_URL` / `OLLAMA_MODEL` | `true` / `http://localhost:11434` / `qwen2.5:3b` | Optional server LLM |
+| `LLM_PROVIDER` | `auto` | `auto` (hosted API if `LLM_API_KEY` is set, else Ollama) · `openai` · `ollama` |
+| `LLM_API_KEY` | — | Optional key for any OpenAI-compatible API (free tiers: Gemini, Groq, OpenRouter) |
+| `LLM_BASE_URL` / `LLM_MODEL` | Gemini endpoint / `gemini-2.5-flash` | e.g. `https://api.groq.com/openai/v1` + `llama-3.3-70b-versatile` |
+| `LLM_ENABLED` / `OLLAMA_URL` / `OLLAMA_MODEL` | `true` / `http://localhost:11434` / `qwen2.5:3b` | Optional server LLM (local) |
 | `ASR_MOCK` | `0` | Scripted transcripts for CI only — never in production |
 
 Frontend: `VITE_API_URL` (default `/api`) when the backend is on another origin.

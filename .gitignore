@@ -17,3 +17,8 @@ docs/screenshots/
 
 # assembled deploy folders
 build/
+
+# Local secrets (API keys)
+.env
+.env.*
+!.env.example

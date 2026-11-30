@@ -315,3 +315,88 @@ def test_weekly_hindi_names_reading_language(monkeypatch):
     monkeypatch.setattr(settings, "LLM_ENABLED", False)
     text, _ = feedback.weekly_summary_hi("रिया", WEEK, 3, ["kite"], language="en")
     assert "3 दिन अंग्रेज़ी पढ़ने का अभ्यास" in text
+
+
+# ---- OpenAI-compatible provider (Gemini / Groq / ...) -------------------------------------------
+
+def openai_transport(content: str | None = None, status=200, finish_reason="stop", calls: list | None = None):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if calls is not None:
+            calls.append((request.method, str(request.url), request.headers.get("authorization"),
+                          json.loads(request.content) if request.content else None))
+        if request.url.path.endswith("/chat/completions"):
+            return httpx.Response(status, json={"choices": [
+                {"index": 0, "finish_reason": finish_reason, "message": {"role": "assistant", "content": content}}]})
+        return httpx.Response(404)
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.fixture()
+def gemini(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "auto")
+    monkeypatch.setattr(settings, "LLM_API_KEY", "test-key")
+    monkeypatch.setattr(settings, "LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
+    monkeypatch.setattr(settings, "LLM_MODEL", "gemini-2.5-flash")
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", None)
+
+
+def test_auto_provider_picks_api_only_with_key(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "auto")
+    monkeypatch.setattr(settings, "LLM_API_KEY", None)
+    assert settings.llm_provider == "ollama"
+    monkeypatch.setattr(settings, "LLM_API_KEY", "k")
+    assert settings.llm_provider == "openai"
+    assert settings.llm_model == settings.LLM_MODEL
+
+
+def test_openai_provider_without_key_is_unavailable(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "openai")
+    calls: list = []
+    use(monkeypatch, openai_transport("x", calls=calls))
+    assert feedback.llm_available() is False
+    assert feedback.llm_generate("hi") is None
+    assert calls == []
+
+
+def test_gemini_feedback_uses_chat_completions(monkeypatch, gemini):
+    calls: list = []
+    use(monkeypatch, openai_transport(GOOD, calls=calls))
+    assert feedback.llm_available() is True  # no probe request spends quota
+    assert calls == []
+    text, source = feedback.attempt_feedback_hi(**ARGS)
+    assert (text, source) == (GOOD, "llm")
+    method, url, auth, body = calls[0]
+    assert method == "POST"
+    assert url == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert auth == "Bearer test-key"
+    assert body["model"] == "gemini-2.5-flash"
+    assert body["reasoning_effort"] == "none"  # Gemini thinking off: it would eat max_tokens
+    assert [m["role"] for m in body["messages"]] == ["system", "user"]
+
+
+def test_other_providers_get_no_reasoning_effort(monkeypatch, gemini):
+    monkeypatch.setattr(settings, "LLM_BASE_URL", "https://api.groq.com/openai/v1")
+    calls: list = []
+    use(monkeypatch, openai_transport(GOOD, calls=calls))
+    feedback.attempt_feedback_hi(**ARGS)
+    assert calls[0][1] == "https://api.groq.com/openai/v1/chat/completions"
+    assert "reasoning_effort" not in calls[0][3]
+
+
+@pytest.mark.parametrize("transport", [openai_transport(status=429), openai_transport(status=401),
+                                       openai_transport(GOOD, finish_reason="length")])
+def test_api_failures_fall_back_to_template(monkeypatch, gemini, transport):
+    use(monkeypatch, transport)
+    text, source = feedback.attempt_feedback_hi(**ARGS)
+    assert source == "template"
+    assert "42" in text
+
+
+def test_api_failure_backs_off(monkeypatch, gemini):
+    calls: list = []
+    use(monkeypatch, openai_transport(status=429, calls=calls))
+    feedback.attempt_feedback_hi(**ARGS)
+    assert feedback.llm_available() is False  # quota hit: stop calling for ~30 s
+    feedback.attempt_feedback_hi(**ARGS)
+    assert len(calls) == 1

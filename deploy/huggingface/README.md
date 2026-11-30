@@ -20,3 +20,6 @@ follows along live, scores every word with deterministic code and speaks the res
 This is a demo on a free, shared CPU: checking a reading takes a little longer than on a dedicated server, the
 Space sleeps when idle (the first visit wakes it in about a minute), and data is reset when it restarts.
 Children's audio is never stored.
+
+**Optional AI wording:** add a Space secret `LLM_API_KEY` (a free Gemini key from Google AI Studio) and
+feedback and new stories are phrased by Gemini. Without it the app uses its built-in Hindi templates.

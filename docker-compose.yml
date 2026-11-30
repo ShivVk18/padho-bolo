@@ -66,6 +66,11 @@ services:
         condition: service_completed_successfully
     environment:
       <<: *backend-env
+      # LLM: hosted API (Gemini by default) when LLM_API_KEY is set in .env, else Ollama, else templates.
+      LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       LLM_TIMEOUT_SEC: ${LLM_TIMEOUT_SEC:-8}

@@ -33,7 +33,7 @@ ENV HF_HOME=/app/models \
     LIVE_WHISPER_MODEL_HI=small \
     LIVE_INTERVAL_SEC=3 \
     MAX_LIVE_SESSIONS=2 \
-    LLM_ENABLED=false \
+    LLM_ENABLED=true \
     TTS_PROVIDER=piper \
     PORT=7860
 

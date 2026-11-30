@@ -134,7 +134,7 @@ def generate_story(grade: int, difficult_words: list[str], language: str = "hi",
     targets = [w for w in difficult_words if word_re.match(w or "")][:MAX_TARGET_WORDS]
     if not targets:
         return None
-    raw = feedback.ollama_generate(_story_prompt(grade, targets, language, level), temperature=0.7, num_predict=400)
+    raw = feedback.llm_generate(_story_prompt(grade, targets, language, level), temperature=0.7, num_predict=400)
     if raw is None:
         return None
     story = clean_story(raw, language)

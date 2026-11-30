@@ -48,9 +48,21 @@ class Settings(BaseSettings):
     WS_START_TIMEOUT_SEC: float = 10.0
     SILENCE_STOP_SEC: float = 4.0
 
-    # --- Optional local LLM (Ollama) ------------------------------------------
+    # --- Optional LLM: local Ollama or any OpenAI-compatible API ---------------
+    # auto: the hosted API if LLM_API_KEY is set, else local Ollama. The LLM only *phrases* text;
+    # every output is validated and falls back to templates, so no provider is ever required.
+    LLM_PROVIDER: str = "auto"  # auto | ollama | openai
     OLLAMA_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen2.5:3b"
+    # OpenAI-compatible chat API (/chat/completions). Defaults point at Google Gemini; for others set e.g.
+    #   Groq:       LLM_BASE_URL=https://api.groq.com/openai/v1        LLM_MODEL=llama-3.3-70b-versatile
+    #   OpenRouter: LLM_BASE_URL=https://openrouter.ai/api/v1          LLM_MODEL=<model id>
+    LLM_API_KEY: Optional[str] = None
+    LLM_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    LLM_MODEL: str = "gemini-2.5-flash"
+    # Sent as `reasoning_effort` when set. Empty = "none" for Gemini (thinking would eat the short
+    # token budget), omitted for other providers.
+    LLM_REASONING_EFFORT: Optional[str] = None
     LLM_ENABLED: bool = True
     LLM_TIMEOUT_SEC: float = 8.0
 
@@ -85,10 +97,23 @@ class Settings(BaseSettings):
 
     VERSION: str = VERSION
 
-    @field_validator("WHISPER_DOWNLOAD_ROOT", "SARVAM_API_KEY", mode="before")
+    @field_validator("WHISPER_DOWNLOAD_ROOT", "SARVAM_API_KEY", "LLM_API_KEY", "LLM_REASONING_EFFORT",
+                     mode="before")
     @classmethod
     def _empty_to_none(cls, v):
         return v or None
+
+    @property
+    def llm_provider(self) -> str:
+        """The provider actually used: "openai" or "ollama"."""
+        p = (self.LLM_PROVIDER or "auto").strip().lower()
+        if p in ("openai", "ollama"):
+            return p
+        return "openai" if self.LLM_API_KEY else "ollama"
+
+    @property
+    def llm_model(self) -> str:
+        return self.LLM_MODEL if self.llm_provider == "openai" else self.OLLAMA_MODEL
 
     @property
     def cors_origins_list(self) -> list[str]:
