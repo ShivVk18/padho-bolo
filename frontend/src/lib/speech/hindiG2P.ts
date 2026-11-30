@@ -190,7 +190,7 @@ const PUNCT: Record<string, string> = { "।": ".", "॥": ".", ".": ".", ",": "
  */
 export function hindiToChunks(text: string): Chunk[] {
   const out: Chunk[] = [];
-  const tokens = normaliseHindi(text).match(/[\u0900-\u0963\u0966-\u097F\u200C\u200D]+|[A-Za-z][A-Za-z'’]*|[\u0964\u0965.,?!;:—–…-]/g) ?? [];
+  const tokens = normaliseHindi(text).match(/[\u0900-\u0963\u0966-\u097F\u200C\u200D]+|[A-Za-z]+(?:['’][A-Za-z]+)*|[\u0964\u0965.,?!;:—–…-]/g) ?? [];
   for (const tok of tokens) {
     if (PUNCT[tok]) out.push({ kind: "punct", ipa: PUNCT[tok] });
     else if (/^[ऀ-ॿ]/.test(tok)) {

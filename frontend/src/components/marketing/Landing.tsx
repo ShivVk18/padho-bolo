@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import tokens from "@contracts/design-tokens.json";
@@ -252,18 +253,18 @@ export default function Landing() {
               </RiseIn>
               <RiseIn delay={0.7}>
                 <div className="mt-9 flex flex-wrap gap-3">
-                  <a href={DEMO_URL} className={primaryBtn}>
+                  <Link href={DEMO_URL} className={primaryBtn}>
                     Try the demo
                     <Arrow />
-                  </a>
-                  <a href={VIDEO_URL} className={secondaryBtn}>
+                  </Link>
+                  <Link href={VIDEO_URL} className={secondaryBtn}>
                     <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#1E1B2E] text-white transition-transform duration-300 group-hover:scale-110">
                       <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                         <path d="M8 5.5 L19 12 L8 18.5 Z" />
                       </svg>
                     </span>
                     Watch 2-min video
-                  </a>
+                  </Link>
                 </div>
               </RiseIn>
               <RiseIn delay={0.85}>
@@ -625,10 +626,10 @@ export default function Landing() {
                 </h2>
                 <p className="mt-2 text-lg text-[#1E1B2E]">Open the web app in Chrome on any laptop, tablet or phone — no sign-up, nothing to install.</p>
               </div>
-              <a href={DEMO_URL} className={`${darkBtn} relative`}>
+              <Link href={DEMO_URL} className={`${darkBtn} relative`}>
                 Try the demo
                 <Arrow />
-              </a>
+              </Link>
             </div>
           </Reveal>
         </section>
@@ -655,9 +656,9 @@ export default function Landing() {
                 </li>
               ))}
               <li>
-                <a href={DEMO_URL} className={`rounded text-[#E6E3F2] transition-colors hover:text-[#FAD565] ${focusRingDark}`}>
+                <Link href={DEMO_URL} className={`rounded text-[#E6E3F2] transition-colors hover:text-[#FAD565] ${focusRingDark}`}>
                   Try the demo
-                </a>
+                </Link>
               </li>
             </ul>
           </nav>

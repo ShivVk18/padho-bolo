@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 // Landing navbar: sticky, frosted once scrolled, with the mobile menu. The only stateful part of
 // the otherwise server-rendered landing page.
 import { useState } from "react";
@@ -43,9 +44,9 @@ export function LandingNav() {
             ))}
           </ul>
           <div className="flex shrink-0 items-center gap-2">
-            <a href={DEMO_URL} className={`${primaryBtn} !min-h-[44px] shrink-0 !px-5 !text-sm sm:!min-h-[52px] sm:!px-7 sm:!text-base`}>
+            <Link href={DEMO_URL} className={`${primaryBtn} !min-h-[44px] shrink-0 !px-5 !text-sm sm:!min-h-[52px] sm:!px-7 sm:!text-base`}>
               Try the demo
-            </a>
+            </Link>
             <button
               type="button"
               className={`inline-flex h-11 w-11 items-center justify-center rounded-md border border-[#1E1B2E]/15 bg-white/80 md:hidden ${focusRing}`}

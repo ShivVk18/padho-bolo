@@ -5,8 +5,7 @@
 // The model (~92 MB, q8) is downloaded once from Hugging Face into TTS_MODEL_DIR (Docker bakes it into the
 // image); the two voice files ship with the app (tts-voices/). Clips are cached in memory and on disk.
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -27,32 +26,48 @@ type Kokoro = {
   model: (inputs: Record<string, unknown>) => Promise<{ waveform: { data: Float32Array } }>;
 };
 
-// Load the ESM build of the @huggingface/transformers copy that kokoro-js itself uses (same module
-// instance), so we can point its cache at TTS_MODEL_DIR.
-async function kokoroTransformers(): Promise<{ env: { cacheDir: string; allowLocalModels: boolean } } | null> {
+type HfEnv = { env: { cacheDir: string } };
+
+/**
+ * Points the model cache of the @huggingface/transformers copy that kokoro-js uses at TTS_MODEL_DIR.
+ * kokoro-js may be loaded as ESM or CommonJS (two separate module instances), so set both.
+ */
+async function setModelCache(dir: string): Promise<void> {
+  // process.getBuiltinModule keeps webpack from analysing createRequire (Node ≥ 22.3).
+  const { createRequire } = process.getBuiltinModule("node:module") as typeof import("node:module");
+  const req = createRequire(path.join(process.cwd(), "package.json"));
+  const fromKokoro = createRequire(req.resolve("kokoro-js"));
+  const cjs = fromKokoro.resolve("@huggingface/transformers");
   try {
-    const req = createRequire(path.join(process.cwd(), "package.json"));
-    const kokoroMain = req.resolve("kokoro-js");
-    const inner = createRequire(kokoroMain).resolve("@huggingface/transformers").replace(/\.cjs$/, ".mjs");
-    if (!existsSync(inner)) return null;
-    return (await import(/* webpackIgnore: true */ pathToFileURL(inner).href)) as { env: { cacheDir: string; allowLocalModels: boolean } };
+    (fromKokoro(cjs) as HfEnv).env.cacheDir = dir;
   } catch {
-    return null;
+    /* ESM-only build */
+  }
+  const mjs = cjs.replace(/\.cjs$/, ".mjs");
+  if (existsSync(mjs)) {
+    const nodeImport = new Function("u", "return import(u)") as (u: string) => Promise<unknown>; // real Node import()
+    ((await nodeImport(pathToFileURL(mjs).href)) as HfEnv).env.cacheDir = dir;
   }
 }
 
 let loading: Promise<Kokoro> | null = null;
 export function loadKokoro(): Promise<Kokoro> {
   loading ??= (async () => {
-    const t = await kokoroTransformers();
-    if (t) {
-      mkdirSync(modelDir(), { recursive: true });
-      t.env.cacheDir = modelDir();
-    }
+    mkdirSync(modelDir(), { recursive: true });
+    await setModelCache(modelDir()).catch(() => {});
     const { KokoroTTS } = (await import("kokoro-js")) as unknown as { KokoroTTS: { from_pretrained: (id: string, o: object) => Promise<Kokoro> } };
     return KokoroTTS.from_pretrained(MODEL_ID, { dtype: "q8", device: "cpu" });
   })().catch((e) => {
     loading = null;
+    // A download cut off half-way leaves a truncated model file that would fail forever: remove it so
+    // the next request downloads it again.
+    if (/protobuf|parsing|invalid/i.test(String(e))) {
+      try {
+        rmSync(path.join(modelDir(), MODEL_ID), { recursive: true, force: true });
+      } catch {
+        /* ignore */
+      }
+    }
     throw e;
   });
   return loading;

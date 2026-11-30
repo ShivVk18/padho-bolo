@@ -74,6 +74,11 @@ export class Speaker {
   lang: SpeechLang = "hi";
   /** when set, spoken messages use the server's voice (Kokoro); the browser voice is the fallback */
   server: ServerVoice | null = null;
+  /** the server voice has answered once (model loaded) */
+  private warm = false;
+  /** a message the browser refused to play before the first tap (autoplay rule); replayed on that tap */
+  private blocked: { text: string; lang: SpeechLang } | null = null;
+  private gestureHooked = false;
   /** browser voice chosen per language for this session (never flips between voices) */
   private chosen = new Map<SpeechLang, SpeechSynthesisVoice>();
   private audio: HTMLAudioElement | null = null;
@@ -149,6 +154,7 @@ export class Speaker {
   }
 
   cancel(): void {
+    this.blocked = null;
     const pending = [...this.queue];
     this.queue = [];
     const cur = this.current;
@@ -182,6 +188,7 @@ export class Speaker {
     if (this.current !== item) return; // cancelled while loading voices
     const s = synth();
     if (!s) return this.finish(item);
+    if (!this.canPlaySound()) return this.holdUntilGesture(item);
 
     const u = new SpeechSynthesisUtterance(item.text);
     u.lang = BCP47[item.lang];
@@ -210,7 +217,9 @@ export class Speaker {
       const key = `${item.lang}|${speed.toFixed(2)}|${item.text}`;
       let url = this.clips.get(key);
       if (!url) {
-        const res = await fetch(server.url(item.text, item.lang, speed), { signal: AbortSignal.timeout(15000) });
+        // The first clip may wait for the server to load the voice model (~15 s); later clips take 1–3 s.
+        const res = await fetch(server.url(item.text, item.lang, speed), { signal: AbortSignal.timeout(this.warm ? 20000 : 45000) });
+        if (res.ok) this.warm = true;
         if (!res.ok) return false;
         url = URL.createObjectURL(await res.blob());
         if (this.clips.size > 60) {
@@ -221,16 +230,51 @@ export class Speaker {
         this.clips.set(key, url);
       }
       if (this.current !== item) return true; // cancelled while loading
+      if (!this.canPlaySound()) {
+        this.holdUntilGesture(item);
+        return true;
+      }
       const a = new Audio(url);
       this.audio = a;
       a.onended = () => this.finish(item);
       a.onerror = () => this.finish(item);
       await a.play();
       return true;
-    } catch {
+    } catch (e) {
       this.audio = null;
-      return this.current !== item; // autoplay blocked / network: use the browser voice instead
+      if (this.current !== item) return true;
+      if ((e as { name?: string })?.name === "NotAllowedError") {
+        this.holdUntilGesture(item); // autoplay rule: the browser voice would be blocked too
+        return true;
+      }
+      return false; // network / server error: use the browser voice instead
     }
+  }
+
+  /** Chrome allows sound only after the user has tapped the page at least once. */
+  private canPlaySound(): boolean {
+    const ua = typeof navigator !== "undefined" ? (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation : undefined;
+    return ua ? ua.hasBeenActive : true;
+  }
+
+  /** Keep the message and speak it on the first tap / key press anywhere. */
+  private holdUntilGesture(item: QueueItem) {
+    this.blocked = { text: item.text, lang: item.lang };
+    if (!this.gestureHooked && typeof window !== "undefined") {
+      this.gestureHooked = true;
+      const replay = () => {
+        window.removeEventListener("pointerdown", replay, true);
+        window.removeEventListener("keydown", replay, true);
+        this.gestureHooked = false;
+        const b = this.blocked;
+        this.blocked = null;
+        // a tap that starts its own speech wins (it arrives right after and replaces this)
+        if (b && !this.current) void this.speak(b.text, b.lang);
+      };
+      window.addEventListener("pointerdown", replay, true);
+      window.addEventListener("keydown", replay, true);
+    }
+    this.finish(item);
   }
 
   private finish(item: QueueItem) {

@@ -13,7 +13,11 @@ import { BootSplash } from "./BootSplash";
 export default function AppFrame({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   // Re-open the in-browser models the parent enabled before (from the browser cache).
-  useEffect(() => autoLoad(), []);
+  useEffect(() => {
+    autoLoad();
+    // Load the server's voice model (Kokoro) now, so the first spoken message doesn't wait for it.
+    void fetch("/api/tts?warm=1").catch(() => {});
+  }, []);
   return (
     <QueryClientProvider client={queryClient}>
       <AppProvider>
