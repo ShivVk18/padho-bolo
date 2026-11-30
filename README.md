@@ -3,12 +3,13 @@
 **A voice-first Hindi reading coach for parents who can't read.**
 
 A child reads a short Hindi story aloud. Padho Bolo follows along, scores every word with deterministic code, and
-*speaks* the result to the parent in simple Hindi. It is one Next.js app: the scoring, the speech recognition, the
-levels and the dashboard all run in the browser, and each family's data stays on their own phone.
+*speaks* the result to the parent in simple Hindi. It is a Next.js app plus one small text-to-speech service: the
+scoring, the speech recognition, the levels and the dashboard all run in the browser, and each family's data stays on
+their own phone.
 
 > "आज रिया ने 42 शब्द प्रति मिनट सही पढ़े। कल से 5 ज़्यादा। 'बाज़ार' और 'खिड़की' में दिक्कत हुई। कल इन्हें फिर पढ़ेंगे।"
 
-MIT licensed · no accounts, no database server · deploys to Vercel for free · optional Gemini wording with one API key
+MIT licensed · no accounts, no database server · runs with one `docker compose up` · optional Gemini wording with one API key
 
 Team **Panther** — Shivansh Saxena, Gargi Sharma, Neeraj Dhakhad
 
@@ -64,7 +65,7 @@ icons and colour, so text is never the only signal.
 | --- | --- |
 | **Reading check in the browser** | Chrome's speech recognition by default; or the open Whisper model running inside the browser (private, one-time ~250 MB download) with live word highlighting |
 | **Deterministic scoring** | Word-by-word alignment with sound-alike matching for Hindi ([Accuracy](#accuracy)); no model ever computes a number |
-| **Spoken in Hindi** | Every screen speaks its message with the device's Hindi voice; replay with the speaker button or the `R` key |
+| **Spoken in Hindi** | Every screen speaks its message in one Indian female Hindi voice (Piper, from the small TTS service in `backend/`), sentence by sentence; English words inside Hindi are pronounced in English; the device's own voice is the fallback; replay with the speaker button or the `R` key |
 | **Learning loop** | 45 original Hindi stories (3 per class × 5 levels) plus English stories; levels 1–5; practice words with mastery; never repeats the last 2 stories |
 | **New stories with tricky words** | Gemini (server key) or Gemma (in the browser) writes a story with the child's practice words; every story is validated (script, length for the level, the practice words, a child-safe word list) before it is used |
 | **Dashboard** | Reading-health score (0–100), speed bars with the class-goal band, month calendar, mistakes donut, recent readings, KPIs; an all-children overview for tutors |
@@ -75,13 +76,25 @@ icons and colour, so text is never the only signal.
 
 ## Quick start
 
-Requirements: Node 22+ and Chrome (the speech recognition and the in-browser models need it).
+Requirements: Node 22+, Python 3.11 and Chrome (the speech recognition and the in-browser models need it).
 
 ```bash
+# 1. the voice (TTS service, port 8000)
+cd backend
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+mkdir -p data/voices && cd data/voices
+curl -LO https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/hi_IN-priyamvada-medium.onnx
+curl -LO https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/hi_IN-priyamvada-medium.onnx.json
+cd ../.. && .venv/bin/uvicorn main:app --port 8000
+
+# 2. the app (another terminal)
 cd frontend
 npm install
 npm run dev          # http://localhost:3000
 ```
+
+Without the TTS service the app still works and speaks with the browser's own voice. Without the English Piper voice
+(`en_US-amy-medium`, same place under `en/en_US/amy/medium/`) English is spoken by the Hindi voice; Docker downloads both.
 
 Optional AI wording — create `frontend/.env` (git-ignored; see `.env.example`) with your Gemini key from
 [Google AI Studio](https://aistudio.google.com/apikey):
@@ -96,7 +109,8 @@ GEMINI_API_KEY=your-key-here
 docker compose up --build        # http://localhost:3000
 ```
 
-Compose reads the same `frontend/.env` (or a `.env` next to `docker-compose.yml`), so the Gemini key lives in
+Two containers: `tts` (the voice, built from `backend/`, voices baked into the image, not exposed outside Docker) and
+`web` (the Next.js app, starts once `tts` is healthy). Compose reads the same `frontend/.env` (or a `.env` next to `docker-compose.yml`), so the Gemini key lives in
 one place. It is passed to the container at run time — never baked into the image — so changing it only needs a restart.
 
 ### Demo mode
@@ -108,19 +122,22 @@ microphone needed.
 
 Speech recognition and the microphone need HTTPS. Run the app and open a tunnel, e.g.
 `npx cloudflared tunnel --url http://localhost:3000`, then open the printed `https://…trycloudflare.com` URL in Chrome
-on the phone. Or deploy to Vercel (below) — that is already HTTPS.
+on the phone.
 
 ## How it works
 
 ```
- Browser (Chrome on the parent's phone)                         Next.js server (Vercel / Docker)
+ Browser (Chrome on the parent's phone)                         Next.js server (Docker / node)
  ┌──────────────────────────────────────────────────────┐       ┌──────────────────────────────┐
  │ Screens (React, client-rendered)                     │       │ "/"  landing  (static, RSC)  │
  │ Mic → Web Speech API  or  Whisper (transformers.js)  │       │ /credits      (static)       │
  │ Deterministic scorer · levels · practice · dashboard │──────▶│ /api/ai/feedback  ┐ optional │──▶ Gemini
  │ IndexedDB (children, readings, stories)              │ facts │ /api/ai/story     │ GEMINI_  │   (Google AI
- │ Speech synthesis (Hindi voice of the device)         │  only │ /api/ai/status    ┘ KEY      │    Studio key)
- └──────────────────────────────────────────────────────┘       └──────────────────────────────┘
+ │ Plays the spoken messages (fallback: device voice)   │  only │ /api/ai/status    ┘ KEY      │    Studio key)
+ └──────────────────────────────────────────────────────┘       │ /api/tts ─────────────────┐  │
+                                                                └───────────────────────────│──┘
+                                                                 TTS service (backend/)     ▼
+                                                                 FastAPI + Piper: Hindi (priyamvada), English (amy)
 ```
 
 - **Pages**: the landing page and `/credits` are server-rendered and statically generated. Every app screen is a
@@ -128,17 +145,21 @@ on the phone. Or deploy to Vercel (below) — that is already HTTPS.
   never run on the server.
 - **The server only ever receives** the child's first name, the score and the tricky words (for Gemini to phrase a
   message or write a story) — never audio, and only when `GEMINI_API_KEY` is set.
+- **Spoken messages** go to `/api/tts`, which forwards the text to the TTS service and returns a WAV. The app
+  plays long texts sentence by sentence (about 0.2 s per sentence); if the service is down it uses the device's voice.
 - **Nothing is required on the server**: without a key the app uses its built-in Hindi templates and bundled stories.
 
 ### Project structure
 
 ```
+backend/                TTS service: main.py (FastAPI + Piper), Dockerfile (bakes the voices in)
 frontend/
   contracts/            shared types, design tokens, scoring spec + fixtures
   src/app/
     (marketing)/        "/" landing page, /credits          (Server Components)
     (app)/              every app route as a client page    (start, welcome, setup, home, read/[id], …)
     api/ai/             feedback, story, status            (optional Gemini, server-only key)
+    api/tts/            forwards spoken text to the TTS service (backend/)
     layout.tsx          fonts (next/font), metadata, manifest; sw.ts = Serwist service worker
   src/components/
     app/shell/          responsive shell: sidebar / icon rail / bottom nav, top bar, back guard
@@ -222,6 +243,8 @@ English 20–40 · 30–60 · 40–80.
   leaves the device.
 - **Chrome's speech recognition** (the default before Whisper is downloaded) sends audio to Google's speech service,
   as all Web Speech recognition in Chrome does. Download the in-browser Whisper model to avoid that.
+- **Spoken messages** (the app's own sentences, which can include the child's first name and score) go to the TTS
+  service you run yourself (`backend/`); no third party is involved and nothing is stored beyond an in-memory cache.
 - **Gemini (optional)** receives only the child's first name, the score and the tricky words — never audio. The API
   key stays on the server.
 - Stories are original; landing-page photos and the mascot images are AI-generated and illustrative.
@@ -232,13 +255,13 @@ English 20–40 · 30–60 · 40–80.
 | --- | --- | --- |
 | Speech-to-text | Yes | Chrome's Web Speech API, or Whisper `small` in the browser (transformers.js) |
 | Scoring, levels, practice, health score | **No** | Deterministic, tested code — no model ever computes or changes a number |
-| Spoken messages | No | The device's speech synthesis (Hindi voice) |
+| Spoken messages | Yes (open model) | Piper text-to-speech in `backend/` (Indian female Hindi voice, English voice); the device's voice as fallback |
 | Feedback wording | Optional | Gemini rephrases the facts; validated (Devanagari, the exact score, ≤ 60 words), else templates |
 | New stories | Optional | Gemini, or Gemma in the browser; validated against the level's length, the practice words and a child-safe list |
 
 ## Configuration
 
-All optional, server-side, read at request time (Vercel project settings, or `frontend/.env` for `npm run dev` and Docker):
+All optional, server-side, read at request time (`frontend/.env` for `npm run dev` and Docker):
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -246,8 +269,12 @@ All optional, server-side, read at request time (Vercel project settings, or `fr
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Called with Google's SDK (`@google/genai`) |
 | `GEMINI_THINKING_LEVEL` | `low` | `minimal`, `low`, `medium` or `high` (Gemini 3) |
 | `GEMINI_TIMEOUT_SEC` | `15` | A failed or slow call falls back to templates and pauses AI calls for 30 s |
+| `TTS_API_URL` | `http://127.0.0.1:8000` | The TTS service (Docker sets `http://tts:8000`) |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Absolute URLs for Open Graph images (build time) |
 | `NEXT_OUTPUT` | — | `standalone` for the Docker image (set by the Dockerfile) |
+
+The TTS service (`backend/`) reads `VOICE_DIR`, `PIPER_VOICE_HI` (default `hi_IN-priyamvada-medium.onnx`) and
+`PIPER_VOICE_EN` (default `en_US-amy-medium.onnx`).
 
 ## Testing
 
@@ -264,22 +291,10 @@ server in place of Gemini, so it needs no microphone and no key. CI runs all of 
 
 ## Deployment
 
-### Vercel (recommended, free)
-
-1. Import the repository in Vercel and set **Root Directory** to `frontend`. The framework (Next.js) and the build
-   command (`npm run build`, webpack) are detected automatically.
-2. Optional: add `GEMINI_API_KEY` under Settings → Environment Variables.
-3. Deploy. The app works with no variables at all.
-
-### Docker
-
-`docker compose up --build` builds `frontend/Dockerfile` (Next.js standalone, `node server.js`, port 3000, health
-check on `/api/frontend-health`).
-
-### Hugging Face Space
-
-See [`deploy/huggingface/README.md`](deploy/huggingface/README.md): the same Next.js image on port 7860; add a Space
-secret `GEMINI_API_KEY` for Gemini.
+`docker compose up --build` runs both containers: `web` builds `frontend/Dockerfile` (Next.js standalone,
+`node server.js`, port 3000, health check on `/api/frontend-health`) and `tts` builds `backend/Dockerfile` (Piper,
+port 8000 inside the Docker network only, health check on `/health`). Put any HTTPS proxy or tunnel in front of port
+3000 to use it from a phone.
 
 ## Known limitations
 
@@ -288,8 +303,10 @@ secret `GEMINI_API_KEY` for Gemini.
 - **Recognition quality depends on the browser.** Chrome's speech recognition varies for children's Hindi and needs a
   connection; the in-browser Whisper model is better and private but is a ~250 MB download and is slow on low-end
   phones (fastest with WebGPU).
-- **The Hindi voice depends on the device.** Most Android phones have one; some desktops don't, in which case the
-  text is shown and the app says so.
+- **The voice needs the TTS service.** Without it the app falls back to the device's voice, which varies by phone
+  (most Android phones have a Hindi one; some desktops don't, in which case the text is shown and the app says so).
+- **English words inside Hindi** are pronounced through a sound mapping onto the Hindi voice: clear, with an Indian
+  accent, but not a native English voice.
 - Whisper may "correct" a misread word into the right one, which over-counts correct words. A verbatim Hindi model
   trained on children's speech would help.
 - The reading-health score is a transparent heuristic for parents, not a validated assessment; the benchmarks quoted
@@ -300,5 +317,9 @@ secret `GEMINI_API_KEY` for Gemini.
 ## Licences
 
 - Code: [MIT](LICENSE) © 2026 Padho Bolo contributors (team Panther).
+- The TTS service in `backend/` uses [Piper](https://github.com/OHF-voice/piper1-gpl) (`piper-tts`, GPL-3.0-or-later),
+  so `backend/` is distributed under the GPL; the web app only talks to it over HTTP. Voices: `hi_IN-priyamvada` and
+  `en_US-amy` from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) — see their model cards for the
+  dataset licences.
 - Whisper (MIT), transformers.js (Apache-2.0), ONNX Runtime Web (MIT), Gemma (Gemma Terms of Use), Lucide icons (ISC),
   Baloo 2 and Noto Sans Devanagari (SIL OFL). Full list on the `/credits` page.
