@@ -24,18 +24,18 @@ export function LandingNav() {
             scrolled ? "py-2.5" : "pb-4 pt-7"
           }`}
         >
-          <a href="#top" className={`flex items-center gap-2 rounded-full ${focusRing}`} aria-label="पढ़ो बोलो / Padho Bolo — home">
+          <a href="#top" className={`flex items-center gap-2 rounded-md ${focusRing}`} aria-label="पढ़ो बोलो / Padho Bolo — home">
             <Owl mood="idle" size={44} />
             <span className="whitespace-nowrap text-lg font-bold leading-tight tracking-tight sm:text-xl" aria-hidden="true">
               पढ़ो बोलो <span className="hidden font-semibold text-[#6B6880] min-[400px]:inline">/ Padho Bolo</span>
             </span>
           </a>
-          <ul className="hidden items-center gap-1 rounded-full border border-[#1E1B2E]/[0.07] bg-white/60 p-1 backdrop-blur md:flex">
+          <ul className="hidden items-center gap-1 rounded-md border border-[#1E1B2E]/[0.07] bg-white/60 p-1 backdrop-blur md:flex">
             {[...navLinks, { href: GITHUB_URL, label: "GitHub" }].map((l) => (
               <li key={l.href}>
                 <a
                   href={l.href}
-                  className={`relative block rounded-full px-4 py-2 text-[15px] font-semibold text-[#4A4760] transition-colors duration-300 hover:bg-white hover:text-[#1E1B2E] ${focusRing}`}
+                  className={`relative block rounded-md px-4 py-2 text-[15px] font-semibold text-[#4A4760] transition-colors duration-300 hover:bg-white hover:text-[#1E1B2E] ${focusRing}`}
                 >
                   {l.label}
                 </a>
@@ -48,7 +48,7 @@ export function LandingNav() {
             </a>
             <button
               type="button"
-              className={`inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#1E1B2E]/15 bg-white/80 md:hidden ${focusRing}`}
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-md border border-[#1E1B2E]/15 bg-white/80 md:hidden ${focusRing}`}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
               aria-controls="landing-menu"
@@ -62,7 +62,7 @@ export function LandingNav() {
           </div>
         </nav>
         {menuOpen && (
-          <div id="landing-menu" className="mx-4 mb-3 rounded-[24px] border border-[#1E1B2E]/10 bg-white p-2 shadow-[0_16px_40px_rgba(30,27,46,0.16)] md:hidden">
+          <div id="landing-menu" className="mx-4 mb-3 rounded-xl border border-[#1E1B2E]/10 bg-white p-2 shadow-[0_16px_40px_rgba(30,27,46,0.16)] md:hidden">
             <ul className="flex flex-col">
               {[...navLinks, { href: GITHUB_URL, label: "GitHub" }].map((l) => (
                 <li key={l.href}>

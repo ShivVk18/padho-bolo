@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import tokens from "@contracts/design-tokens.json";
-import { Blob, Doodle, FloatingBadge, Owl, WavyUnderline } from "@/components/decor";
+import { Blob, Doodle, Owl, WavyUnderline } from "@/components/decor";
 import { ChildReading, HeroMotherChild } from "@/assets/illustrations";
 import { PhotoCard } from "./PhotoCard";
 import { Marquee, ZigZagEdge } from "./Marquee";
@@ -19,10 +19,10 @@ const c = tokens.color;
 const headingFont = { fontFamily: "var(--font-heading)" };
 
 
-const secondaryBtn = `group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-[#1E1B2E]/15 bg-white/70 px-7 py-3 text-base font-bold text-[#1E1B2E] backdrop-blur hover:border-[#1E1B2E]/40 hover:bg-white ${btnMotion} ${focusRing}`;
-const darkBtn = `group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[#1E1B2E] px-7 py-3 text-base font-bold text-white shadow-[0_12px_30px_-10px_rgba(30,27,46,0.6)] hover:bg-[#35304D] ${btnMotion} ${focusRing}`;
+const secondaryBtn = `group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-md border border-[#1E1B2E]/15 bg-white/70 px-7 py-3 text-base font-bold text-[#1E1B2E] backdrop-blur hover:border-[#1E1B2E]/40 hover:bg-white ${btnMotion} ${focusRing}`;
+const darkBtn = `group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-md bg-[#1E1B2E] px-7 py-3 text-base font-bold text-white shadow-[0_12px_30px_-10px_rgba(30,27,46,0.6)] hover:bg-[#35304D] ${btnMotion} ${focusRing}`;
 const card =
-  "rounded-[24px] border border-[#1E1B2E]/[0.06] bg-white p-6 shadow-[0_1px_2px_rgba(30,27,46,0.04),0_8px_24px_rgba(30,27,46,0.06)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-[0_2px_4px_rgba(30,27,46,0.04),0_22px_44px_-12px_rgba(30,27,46,0.16)]";
+  "rounded-xl border border-[#1E1B2E]/[0.06] bg-white p-6 shadow-[0_1px_2px_rgba(30,27,46,0.04),0_8px_24px_rgba(30,27,46,0.06)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:shadow-[0_2px_4px_rgba(30,27,46,0.04),0_22px_44px_-12px_rgba(30,27,46,0.16)]";
 const h2Class = "text-balance text-[2rem] font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-[2.75rem]";
 const leadClass = "text-pretty text-lg leading-relaxed text-[#4A4760]";
 
@@ -108,7 +108,7 @@ const steps = [
     img: "step-1.webp", alt: "A mother's hand with bangles taps a big orange button on a phone — माँ फ़ोन पर बड़ा नारंगी बटन दबा रही हैं" },
   { title: "Child reads", hi: "बच्चा पढ़ता है", body: "A short, original, class-level Hindi story appears. The child reads it aloud.", icon: icons.book, bg: c.pink,
     img: "step-2.webp", alt: "A girl reads a story aloud from a phone — बच्ची फ़ोन पर कहानी ज़ोर से पढ़ रही है" },
-  { title: "AI listens", hi: "AI सुनता है", body: "The phone listens — Chrome's speech recognition or open-source Whisper inside the browser; code compares word by word.", icon: icons.ear, bg: c.periwinkle,
+  { title: "Phone listens", hi: "फ़ोन सुनता है", body: "The phone listens — Chrome's speech recognition or open-source Whisper inside the browser; code compares word by word.", icon: icons.ear, bg: c.periwinkle,
     img: "step-3.webp", alt: "Mother and daughter lean in over a phone on a small table, waiting for the result — माँ और बेटी फ़ोन पर नतीजे का इंतज़ार कर रही हैं" },
   { title: "App speaks", hi: "ऐप बोलकर बताता है", body: "Warm spoken feedback: words per minute, tricky words, and what to practise tomorrow.", icon: icons.speaker, bg: c.soft,
     img: "step-4.webp", alt: "The mother listens to the phone and smiles while her daughter claps — माँ फ़ोन पर सुनकर मुस्कुरा रही हैं और बेटी ताली बजा रही है" },
@@ -150,7 +150,7 @@ const ribbonTop = [
   "पढ़ो बोलो — the child reads, the app speaks",
   "Built for parents who can't read",
   "बच्चे की आवाज़ कभी सहेजी नहीं जाती",
-  "100% open-source models",
+  "Scores from plain, tested code",
   "Class 1–3 Hindi",
   "Free to host · data stays on the phone",
   "हर दिन बस दो मिनट",
@@ -200,7 +200,7 @@ export default function Landing() {
       <ScrollProgress />
       <a
         href="#main"
-        className={`sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 ${focusRing}`}
+        className={`sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 ${focusRing}`}
       >
         Skip to content
       </a>
@@ -231,7 +231,7 @@ export default function Landing() {
           <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-10 sm:px-6 md:grid-cols-[1.05fr_1fr] md:pt-16">
             <div>
               <RiseIn>
-                <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#1E1B2E]/[0.07] bg-white/80 px-4 py-1.5 text-sm font-bold shadow-[0_8px_24px_rgba(30,27,46,0.06)] backdrop-blur">
+                <p className="mb-6 inline-flex items-center gap-2 text-sm font-bold uppercase tracking-[0.14em] text-[#92400E]">
                   <Doodle type="sparkle" size={16} /> Voice-first Hindi reading coach
                 </p>
               </RiseIn>
@@ -257,7 +257,7 @@ export default function Landing() {
                     <Arrow />
                   </a>
                   <a href={VIDEO_URL} className={secondaryBtn}>
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#1E1B2E] text-white transition-transform duration-300 group-hover:scale-110">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#1E1B2E] text-white transition-transform duration-300 group-hover:scale-110">
                       <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                         <path d="M8 5.5 L19 12 L8 18.5 Z" />
                       </svg>
@@ -270,7 +270,7 @@ export default function Landing() {
                 <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-[#6B6880]">
                   {["No sign-up", "Android + Chrome", "Open source, MIT"].map((t) => (
                     <li key={t} className="flex items-center gap-2">
-                      <span aria-hidden="true" className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#DCFCE7] text-[11px] text-[#166534]">
+                      <span aria-hidden="true" className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] text-[#166534]">
                         ✓
                       </span>
                       {t}
@@ -298,15 +298,6 @@ export default function Landing() {
                   <Doodle type="heart" size={28} className="absolute -right-2 -top-5" />
                   <Doodle type="squiggle" size={44} className="absolute -bottom-6 left-10" />
                   <Doodle type="arrow" size={40} className="absolute -left-12 bottom-16 hidden sm:block" />
-                  <FloatingBadge color={c.card} delay={0} className="absolute -left-2 top-1/3 text-sm sm:-left-8">
-                    <span aria-hidden="true">📈</span> +12 words
-                  </FloatingBadge>
-                  <FloatingBadge color={c.sunshine} delay={0.6} className="absolute -right-2 top-6 text-sm sm:-right-6">
-                    42 WPM
-                  </FloatingBadge>
-                  <FloatingBadge color={c.pink} delay={1.2} className="absolute -bottom-4 right-6 text-sm">
-                    हिंदी
-                  </FloatingBadge>
                 </PhotoCard>
               </Parallax>
             </HeroEntrance>
@@ -349,9 +340,6 @@ export default function Landing() {
             <Reveal className="md:order-1" delay={0.1}>
               <PhotoCard src="problem.webp" alt={ALT.problem} width={1200} height={670} tone="pink" tilt={3} className="mx-auto w-full max-w-[520px]">
                 <Doodle type="sparkle" size={30} className="absolute -right-3 -top-4" />
-                <FloatingBadge color={c.card} delay={0.4} className="absolute -bottom-4 left-4 text-sm">
-                  <span aria-hidden="true">🤔</span> सही पढ़ा?
-                </FloatingBadge>
               </PhotoCard>
             </Reveal>
           </div>
@@ -371,7 +359,7 @@ export default function Landing() {
               </p>
             </div>
           </Reveal>
-          <Stagger className="mt-10 grid overflow-hidden rounded-[28px] border border-[#1E1B2E]/[0.07] bg-white shadow-[0_8px_24px_rgba(30,27,46,0.06)] sm:grid-cols-2 lg:grid-cols-4">
+          <Stagger className="mt-10 grid overflow-hidden rounded-xl border border-[#1E1B2E]/[0.07] bg-white shadow-[0_8px_24px_rgba(30,27,46,0.06)] sm:grid-cols-2 lg:grid-cols-4">
             {stats.map((s, i) => (
               <StaggerItem
                 key={s.label}
@@ -413,10 +401,10 @@ export default function Landing() {
                     <div className="relative mb-5">
                       <div
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-[20px] transition-[rotate] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] [rotate:var(--tilt)] group-hover:[rotate:calc(var(--tilt)*2)]"
+                        className="absolute inset-0 rounded-lg transition-[rotate] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] [rotate:var(--tilt)] group-hover:[rotate:calc(var(--tilt)*2)]"
                         style={{ background: s.bg === c.soft ? c.sunshine : s.bg, ["--tilt" as string]: `${i % 2 ? 2 : -2}deg` }}
                       />
-                      <div className="relative overflow-hidden rounded-[18px] border-4 border-white">
+                      <div className="relative overflow-hidden rounded-lg border-4 border-white">
                         <Image
                           src={`/images/${s.img}`}
                           alt={s.alt}
@@ -429,7 +417,7 @@ export default function Landing() {
                       <span className="absolute -bottom-4 left-3">
                         <Icon bg={s.bg}>{s.icon}</Icon>
                       </span>
-                      <span aria-hidden="true" className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-extrabold tabular-nums backdrop-blur">
+                      <span aria-hidden="true" className="absolute right-3 top-3 rounded-md bg-white/90 px-2.5 py-0.5 text-xs font-extrabold tabular-nums backdrop-blur">
                         0{i + 1}
                       </span>
                     </div>
@@ -468,9 +456,6 @@ export default function Landing() {
               >
                 <Doodle type="sparkle" size={30} className="absolute -right-3 -top-4" />
                 <Doodle type="heart" size={26} className="absolute -bottom-4 left-8" />
-                <FloatingBadge color={c.sunshine} delay={0.3} className="absolute -right-2 bottom-6 text-sm">
-                  <span aria-hidden="true">🔊</span> “आज 42 शब्द!”
-                </FloatingBadge>
               </PhotoCard>
             </Reveal>
             <div>
@@ -487,7 +472,7 @@ export default function Landing() {
                   { t: "Feedback she can act on", b: "\"आज 42 शब्द प्रति मिनट — कल से 5 ज़्यादा।\" Clear numbers, tricky words and tomorrow's practice." },
                 ].map((p) => (
                   <StaggerItem key={p.t} className="flex gap-4">
-                    <span aria-hidden="true" className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F59E0B] font-bold text-[#1F1300] shadow-[0_6px_16px_-6px_rgba(217,119,6,0.6)]">
+                    <span aria-hidden="true" className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#F59E0B] font-bold text-[#1F1300] shadow-[0_6px_16px_-6px_rgba(217,119,6,0.6)]">
                       ✓
                     </span>
                     <div>
@@ -549,7 +534,7 @@ export default function Landing() {
                 {tech.map((t) => (
                   <StaggerItem
                     key={t.title}
-                    className="rounded-[24px] border border-white/10 bg-white/[0.04] p-6 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.07]"
+                    className="rounded-xl border border-white/10 bg-white/[0.04] p-6 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.07]"
                   >
                     <Icon bg={t.bg}>{t.icon}</Icon>
                     <h3 className="text-xl font-bold tracking-tight text-white">{t.title}</h3>
@@ -581,9 +566,6 @@ export default function Landing() {
               </Reveal>
               <Reveal delay={0.15}>
                 <PhotoCard src="celebration.webp" alt={ALT.celebration} width={1200} height={670} tone="pink" tilt={-2} className="mt-10 w-full max-w-[420px]">
-                  <FloatingBadge color={c.card} delay={0.5} className="absolute -right-3 -top-4 text-sm">
-                    <span aria-hidden="true">⭐</span> नया रिकॉर्ड
-                  </FloatingBadge>
                 </PhotoCard>
               </Reveal>
             </div>
@@ -591,9 +573,6 @@ export default function Landing() {
               <PhotoCard src="community.webp" alt={ALT.community} width={1200} height={670} tone="periwinkle" tilt={3} className="mx-auto w-full max-w-[540px]">
                 <Doodle type="star" size={32} className="absolute -left-3 -top-4" />
                 <Doodle type="squiggle" size={44} className="absolute -bottom-6 right-12" />
-                <FloatingBadge color={c.sunshine} delay={0.9} className="absolute -left-3 bottom-8 text-sm">
-                  Roadmap
-                </FloatingBadge>
               </PhotoCard>
             </Reveal>
           </div>
@@ -608,7 +587,7 @@ export default function Landing() {
                 What we hope to hear
               </h2>
             </div>
-            <p className="rounded-full bg-[#FEF3C7] px-4 py-1.5 text-sm font-bold">Illustrative — pilot feedback coming soon</p>
+            <p className="rounded-md bg-[#FEF3C7] px-4 py-1.5 text-sm font-bold">Illustrative — pilot feedback coming soon</p>
           </Reveal>
           <Stagger className="mt-10 grid gap-5 md:grid-cols-3">
             {quotes.map((q) => (
@@ -616,7 +595,7 @@ export default function Landing() {
                 <span aria-hidden="true" className="absolute right-6 top-3 font-serif text-7xl leading-none text-[#F59E0B]/25">
                   “
                 </span>
-                <p className="mb-4 inline-block rounded-full bg-[#F7EFE4] px-3 py-0.5 text-xs font-bold uppercase tracking-[0.14em] text-[#4A4760]">
+                <p className="mb-4 inline-block rounded-md bg-[#F7EFE4] px-3 py-0.5 text-xs font-bold uppercase tracking-[0.14em] text-[#4A4760]">
                   Illustrative
                 </p>
                 <blockquote>
@@ -636,7 +615,7 @@ export default function Landing() {
         {/* ---------- CTA band ---------- */}
         <section aria-labelledby="cta-title" className="px-4 pb-20 pt-6 sm:px-6">
           <Reveal className="relative mx-auto max-w-6xl">
-            <div className="relative flex flex-col items-center gap-6 overflow-hidden rounded-[36px] bg-[#FAD565] px-6 py-14 text-center shadow-[0_30px_60px_-30px_rgba(217,119,6,0.55)] sm:flex-row sm:px-12 sm:text-left">
+            <div className="relative flex flex-col items-center gap-6 overflow-hidden rounded-xl bg-[#FAD565] px-6 py-14 text-center shadow-[0_30px_60px_-30px_rgba(217,119,6,0.55)] sm:flex-row sm:px-12 sm:text-left">
               <Blob color={c.primary} variant={3} className="pointer-events-none absolute -right-16 -top-20 w-72 opacity-30" />
               <Doodle type="sparkle" size={26} className="absolute left-8 top-6" />
               <Owl mood="happy" size={130} />

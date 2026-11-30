@@ -48,11 +48,11 @@ export default function CreditsPage() {
   return (
     <div className="min-h-dvh bg-cream text-ink" style={{ fontFamily: "var(--font-heading)" }}>
       <header className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-6 sm:px-6">
-        <Link href="/" className={`flex items-center gap-2 rounded-full ${focusRing}`}>
+        <Link href="/" className={`flex items-center gap-2 rounded-md ${focusRing}`}>
           <Owl mood="idle" size={40} />
           <span className="text-lg font-bold">पढ़ो बोलो / Padho Bolo</span>
         </Link>
-        <Link href="/start" className={`rounded-full bg-primary px-5 py-2.5 font-bold text-on-primary hover:bg-primary-hover ${focusRing}`}>
+        <Link href="/start" className={`rounded-md bg-primary px-5 py-2.5 font-bold text-on-primary hover:bg-primary-hover ${focusRing}`}>
           Try the demo
         </Link>
       </header>
