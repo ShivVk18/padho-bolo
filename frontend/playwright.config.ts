@@ -1,6 +1,6 @@
 // Playwright E2E against a production build (`next build` + `next start`) of the Next.js-only app.
 // Readings use a scripted SpeechRecognition (e2e/helpers.ts fakeSpeech); AI wording uses a fake
-// OpenAI-compatible server standing in for Gemini (e2e/fake-llm.mjs).
+// stand-in for the Gemini API (e2e/fake-llm.mjs).
 //   npm run e2e
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,9 +45,8 @@ export default defineConfig({
       url: `http://localhost:${PORT}`,
       env: {
         NEXT_DIST_DIR: ".next-e2e",
-        LLM_API_KEY: "e2e-fake-key",
-        LLM_BASE_URL: `http://127.0.0.1:${LLM_PORT}`,
-        LLM_MODEL: "fake",
+        GEMINI_API_KEY: "e2e-fake-key",
+        GEMINI_BASE_URL: `http://127.0.0.1:${LLM_PORT}`,
       },
       reuseExistingServer: !CI,
       timeout: 300_000,

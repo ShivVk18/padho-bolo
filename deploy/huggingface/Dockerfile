@@ -1,6 +1,6 @@
 # Padho Bolo on a Hugging Face Space (Docker SDK, free CPU): the same Next.js image, on port 7860.
 # Build context = the frontend/ folder copied into the Space repo root (see README.md here).
-# Optional: add a Space secret LLM_API_KEY (Gemini) for AI-phrased feedback and new stories.
+# Optional: add a Space secret GEMINI_API_KEY (Gemini) for AI-phrased feedback and new stories.
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./

@@ -83,11 +83,11 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-Optional AI wording — create `frontend/.env.local` (git-ignored) with your Gemini key from
+Optional AI wording — create `frontend/.env` (git-ignored; see `.env.example`) with your Gemini key from
 [Google AI Studio](https://aistudio.google.com/apikey):
 
 ```bash
-LLM_API_KEY=your-key-here
+GEMINI_API_KEY=your-key-here
 ```
 
 ### Docker
@@ -96,8 +96,8 @@ LLM_API_KEY=your-key-here
 docker compose up --build        # http://localhost:3000
 ```
 
-For Gemini, put `LLM_API_KEY=…` in a `.env` file next to `docker-compose.yml` (git-ignored). The key is read at
-request time, so changing it only needs a restart.
+Compose reads the same `frontend/.env` (or a `.env` next to `docker-compose.yml`), so the Gemini key lives in
+one place. It is passed to the container at run time — never baked into the image — so changing it only needs a restart.
 
 ### Demo mode
 
@@ -118,8 +118,8 @@ on the phone. Or deploy to Vercel (below) — that is already HTTPS.
  │ Screens (React, client-rendered)                     │       │ "/"  landing  (static, RSC)  │
  │ Mic → Web Speech API  or  Whisper (transformers.js)  │       │ /credits      (static)       │
  │ Deterministic scorer · levels · practice · dashboard │──────▶│ /api/ai/feedback  ┐ optional │──▶ Gemini
- │ IndexedDB (children, readings, stories)              │ facts │ /api/ai/story     │ LLM_API_ │   (any OpenAI-
- │ Speech synthesis (Hindi voice of the device)         │  only │ /api/ai/status    ┘ KEY      │    compatible API)
+ │ IndexedDB (children, readings, stories)              │ facts │ /api/ai/story     │ GEMINI_  │   (Google AI
+ │ Speech synthesis (Hindi voice of the device)         │  only │ /api/ai/status    ┘ KEY      │    Studio key)
  └──────────────────────────────────────────────────────┘       └──────────────────────────────┘
 ```
 
@@ -127,7 +127,7 @@ on the phone. Or deploy to Vercel (below) — that is already HTTPS.
   client component loaded with `next/dynamic({ ssr: false })` — IndexedDB, the microphone, speech and Web Workers
   never run on the server.
 - **The server only ever receives** the child's first name, the score and the tricky words (for Gemini to phrase a
-  message or write a story) — never audio, and only when `LLM_API_KEY` is set.
+  message or write a story) — never audio, and only when `GEMINI_API_KEY` is set.
 - **Nothing is required on the server**: without a key the app uses its built-in Hindi templates and bundled stories.
 
 ### Project structure
@@ -238,14 +238,14 @@ English 20–40 · 30–60 · 40–80.
 
 ## Configuration
 
-All optional, server-side, read at request time (Vercel project settings, Docker `.env`, or `frontend/.env.local`):
+All optional, server-side, read at request time (Vercel project settings, or `frontend/.env` for `npm run dev` and Docker):
 
 | Variable | Default | |
 | --- | --- | --- |
-| `LLM_API_KEY` | — | Gemini key; without it the app uses templates and bundled stories |
-| `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | Any OpenAI-compatible API (Groq, OpenRouter, Ollama's `/v1`, …) |
-| `LLM_MODEL` | `gemini-3.8-flash` | Thinking level `low` by default (`LLM_REASONING_EFFORT` to change) |
-| `LLM_TIMEOUT_SEC` | `15` | A failed or slow call falls back to templates and pauses AI calls for 30 s |
+| `GEMINI_API_KEY` | — | Key from Google AI Studio (`LLM_API_KEY` also accepted); without it the app uses templates and bundled stories |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Called with Google's SDK (`@google/genai`) |
+| `GEMINI_THINKING_LEVEL` | `low` | `minimal`, `low`, `medium` or `high` (Gemini 3) |
+| `GEMINI_TIMEOUT_SEC` | `15` | A failed or slow call falls back to templates and pauses AI calls for 30 s |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Absolute URLs for Open Graph images (build time) |
 | `NEXT_OUTPUT` | — | `standalone` for the Docker image (set by the Dockerfile) |
 
@@ -258,7 +258,7 @@ npm test            # Vitest: scoring fixtures, levels, mastery, dashboard, AI v
 npm run e2e         # Playwright against `next build && next start`
 ```
 
-The E2E suite reads stories with a scripted voice (a fake `SpeechRecognition`) and runs a fake OpenAI-compatible
+The E2E suite reads stories with a scripted voice (a fake `SpeechRecognition`) and runs a fake Gemini API
 server in place of Gemini, so it needs no microphone and no key. CI runs all of it on every push
 (`.github/workflows/ci.yml`).
 
@@ -268,7 +268,7 @@ server in place of Gemini, so it needs no microphone and no key. CI runs all of 
 
 1. Import the repository in Vercel and set **Root Directory** to `frontend`. The framework (Next.js) and the build
    command (`npm run build`, webpack) are detected automatically.
-2. Optional: add `LLM_API_KEY` under Settings → Environment Variables.
+2. Optional: add `GEMINI_API_KEY` under Settings → Environment Variables.
 3. Deploy. The app works with no variables at all.
 
 ### Docker
@@ -279,7 +279,7 @@ check on `/api/frontend-health`).
 ### Hugging Face Space
 
 See [`deploy/huggingface/README.md`](deploy/huggingface/README.md): the same Next.js image on port 7860; add a Space
-secret `LLM_API_KEY` for Gemini.
+secret `GEMINI_API_KEY` for Gemini.
 
 ## Known limitations
 

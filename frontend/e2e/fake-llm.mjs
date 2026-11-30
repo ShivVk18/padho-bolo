@@ -1,4 +1,5 @@
-// A tiny OpenAI-compatible chat server standing in for Gemini in E2E (LLM_BASE_URL points here).
+// A tiny stand-in for the Gemini API in E2E (GEMINI_BASE_URL points here; @google/genai calls
+// POST /v1beta/models/<model>:generateContent).
 // Feedback: echoes the score from the prompt in valid Hindi. Stories: builds a valid story of the
 // requested length from the target words. Usage: node e2e/fake-llm.mjs <port>
 import { createServer } from "node:http";
@@ -22,11 +23,12 @@ createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
-    if (req.url?.endsWith("/chat/completions")) {
-      const msgs = JSON.parse(body || "{}").messages ?? [];
-      const content = reply(msgs[msgs.length - 1]?.content ?? "");
+    if (req.url?.includes(":generateContent")) {
+      const contents = JSON.parse(body || "{}").contents ?? [];
+      const prompt = contents[contents.length - 1]?.parts?.map((p) => p.text ?? "").join("") ?? "";
+      const text = reply(prompt);
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content } }] }));
+      res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP" }] }));
       return;
     }
     res.writeHead(200);

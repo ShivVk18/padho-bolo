@@ -28,8 +28,12 @@ describe("rules", () => {
   });
 });
 
-function chat(content: string) {
-  return new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content } }] }), { status: 200 });
+// A Gemini generateContent response (what @google/genai receives over HTTP).
+function chat(text: string) {
+  return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP" }] }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 const json = (body: unknown) => new Request("http://x/api", { method: "POST", body: JSON.stringify(body) });
 
@@ -58,9 +62,13 @@ describe("AI routes", () => {
     const r = await (await feedbackPOST(json({ name: "अनु", cwpm: 35, correct: 20, change_vs_last: null, difficult_words: ["खेत"], band: "yellow", language: "hi" }))).json();
     expect(r.text).toContain("35");
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
-    expect(init.headers.Authorization).toBe("Bearer test-key");
-    expect(JSON.parse(init.body).reasoning_effort).toBe("low");
+    expect(String(url)).toContain("generativelanguage.googleapis.com");
+    expect(String(url)).toContain("models/gemini-3.8-flash:generateContent");
+    const headers = new Headers(init.headers);
+    expect(headers.get("x-goog-api-key")).toBe("test-key");
+    const body = JSON.parse(init.body);
+    expect(body.generationConfig.thinkingConfig.thinkingLevel).toBe("LOW");
+    expect(body.systemInstruction.parts[0].text).toContain("Hindi");
   });
 
   it("feedback: invented numbers or a failing API → null (the app keeps its template)", async () => {

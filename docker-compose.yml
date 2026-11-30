@@ -1,7 +1,8 @@
 # Padho Bolo — one Next.js container (pages + optional Gemini routes). No backend, no database server:
 # each phone keeps its own data in the browser (IndexedDB).
 #   docker compose up --build        → http://localhost:3000
-# Optional AI wording: put LLM_API_KEY=<your Gemini key> in a .env file next to this one (never commit it).
+# Optional AI wording: GEMINI_API_KEY=<your Google AI Studio key> in frontend/.env or ./.env (both git-ignored).
+# LLM_API_KEY is still accepted.
 # Every variable has a default; no .env file is needed.
 
 services:
@@ -10,11 +11,16 @@ services:
       context: ./frontend
     image: padho-bolo
     restart: unless-stopped
+    # The Gemini key: frontend/.env (same file `npm run dev` uses) or a .env next to this file. Passed at
+    # run time, never baked into the image; read per request by frontend/src/app/api/ai/* (restart to change).
+    env_file:
+      - path: ./frontend/.env
+        required: false
+      - path: ./.env
+        required: false
     environment:
-      # Read at request time by the route handlers in frontend/src/app/api/ai/* (no rebuild needed).
-      LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_BASE_URL: ${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
-      LLM_MODEL: ${LLM_MODEL:-gemini-3.8-flash}
-      LLM_TIMEOUT_SEC: ${LLM_TIMEOUT_SEC:-15}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-low}
+      GEMINI_TIMEOUT_SEC: ${GEMINI_TIMEOUT_SEC:-15}
     ports:
       - "${WEB_PORT:-3000}:3000"

@@ -23,5 +23,5 @@ The Space runs one Next.js container on port 7860. Each visitor's data stays in 
 **Deploy:** create a Docker Space, copy the contents of `frontend/` into the Space repo root together with
 this `Dockerfile` and `README.md` (they replace the frontend's own), then push.
 
-**Optional AI wording:** add a Space secret `LLM_API_KEY` (a free Gemini key from Google AI Studio) and
+**Optional AI wording:** add a Space secret `GEMINI_API_KEY` (a free Gemini key from Google AI Studio) and
 feedback and new stories are phrased by Gemini. Without it the app uses its built-in Hindi templates.
