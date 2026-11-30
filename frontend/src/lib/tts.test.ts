@@ -13,7 +13,7 @@ class FakeUtterance {
 }
 
 const voice = (name: string, lang: string) => ({ name, lang }) as SpeechSynthesisVoice;
-const VOICES = [voice("English US", "en-US"), voice("Lekha", "hi-IN"), voice("Google हिन्दी", "hi-IN"), voice("Rishi", "en-IN")];
+const VOICES = [voice("English US", "en-US"), voice("Lekha", "hi-IN"), voice("Google हिन्दी", "hi-IN"), voice("Rishi", "en-IN"), voice("Veena", "en-IN")];
 
 function installSynth() {
   const spoken: FakeUtterance[] = [];
@@ -32,9 +32,14 @@ function installSynth() {
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe("pickVoice", () => {
-  it("prefers Google हिन्दी for Hindi and en-IN for English", () => {
+  it("always a female voice: Google हिन्दी for Hindi, a female en-IN voice for English — never Rishi", () => {
     expect(pickVoice(VOICES, "hi")?.name).toBe("Google हिन्दी");
-    expect(pickVoice(VOICES, "en")?.name).toBe("Rishi");
+    expect(pickVoice(VOICES, "en")?.name).toBe("Veena");
+    expect(pickVoice([voice("Rishi", "en-IN"), voice("Google UK English Male", "en-GB"), voice("Google UK English Female", "en-GB")], "en")?.name).toBe(
+      "Google UK English Female",
+    );
+    expect(pickVoice([voice("Rishi", "en-IN"), voice("Samantha", "en-US")], "en")?.name).toBe("Samantha");
+    expect(pickVoice([voice("Madhur", "hi-IN"), voice("Lekha", "hi-IN")], "hi")?.name).toBe("Lekha");
     expect(pickVoice([voice("English US", "en-US")], "hi")).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
-// Text-to-speech via the browser's speechSynthesis, with our own queue so that
-// speak() always replaces what is playing and every call returns a promise.
+// Text-to-speech with our own queue, so that speak() always replaces what is playing and every call
+// returns a promise. Voice: the open-weight Kokoro model on our server (/api/tts — the same female voice
+// on every device); fallback: the browser's speechSynthesis, female voices only, kept stable per language.
 
 export type SpeechLang = "hi" | "en";
 
@@ -16,38 +17,65 @@ function synth(): SpeechSynthesis | null {
 
 const BCP47: Record<SpeechLang, string> = { hi: "hi-IN", en: "en-IN" };
 
-/** Picks the best voice for a language from a list (pure, exported for tests). */
+const MALE = /\b(rishi|hemant|madhur|ravi|prabhat|daniel|alex|fred|david|mark|james|thomas|aaron|arthur|gordon|oliver|male|man)\b/i;
+const FEMALE = /\b(female|woman|lekha|kalpana|swara|neerja|veena|heera|samantha|karen|moira|tessa|fiona|victoria|susan|zira|hazel|serena|kate|catherine|aditi)\b/i;
+
+/**
+ * Picks the voice for a language (pure, exported for tests). Always a FEMALE voice when the device has one,
+ * so Hindi and English never switch between a woman's and a man's voice; known male voices are never chosen
+ * while any other voice exists.
+ */
 export function pickVoice(voices: SpeechSynthesisVoice[], lang: SpeechLang): SpeechSynthesisVoice | null {
   const norm = (l: string) => l.replace("_", "-").toLowerCase();
+  const inLang = voices.filter((v) => norm(v.lang).startsWith(lang));
+  const notMale = inLang.filter((v) => !MALE.test(v.name));
+  const female = notMale.filter((v) => FEMALE.test(v.name));
+  // Google's Chrome voices are female for हिन्दी and "UK English Female"; "Google US English" is female too.
+  const google = notMale.filter((v) => /google/i.test(v.name));
   if (lang === "hi") {
-    // Prefer warm female voices (Google हिन्दी, Lekha, Kalpana, Swara); known male voices last.
-    const hindi = voices
-      .filter((v) => norm(v.lang).startsWith("hi"))
-      .sort((a, b) => Number(/rishi|hemant|madhur|male/i.test(a.name)) - Number(/rishi|hemant|madhur|male/i.test(b.name)));
     return (
-      hindi.find((v) => /google/i.test(v.name) && /(हिन्दी|hindi)/i.test(v.name)) ??
-      hindi.find((v) => /lekha|kalpana|swara|female/i.test(v.name)) ??
-      hindi.find((v) => /google/i.test(v.name)) ??
-      hindi.find((v) => norm(v.lang) === "hi-in") ??
-      hindi[0] ??
+      google.find((v) => /(हिन्दी|hindi)/i.test(v.name)) ??
+      female[0] ??
+      google[0] ??
+      notMale.find((v) => norm(v.lang) === "hi-in") ??
+      notMale[0] ??
+      inLang[0] ??
       null
     );
   }
-  const en = voices.filter((v) => norm(v.lang).startsWith("en"));
-  return en.find((v) => norm(v.lang) === "en-in") ?? en.find((v) => /google/i.test(v.name)) ?? en[0] ?? null;
+  return (
+    female.find((v) => norm(v.lang) === "en-in") ??
+    google.find((v) => /female/i.test(v.name)) ??
+    female[0] ??
+    google.find((v) => /us english/i.test(v.name)) ??
+    notMale.find((v) => norm(v.lang) === "en-in") ??
+    notMale[0] ??
+    inLang[0] ??
+    null
+  );
 }
 
-/** v4: the server's voice (Piper female Hindi, or Sarvam Bulbul with a key). Set by the app when available. */
+/** The server's voice: Kokoro (open-weight) via /api/tts. */
 export interface ServerVoice {
-  /** URL that returns audio/wav for `text` in `lang` */
-  url: (text: string, lang: SpeechLang) => string;
+  /** URL that returns audio/wav for `text` in `lang` at `speed` (1 = natural) */
+  url: (text: string, lang: SpeechLang, speed: number) => string;
 }
+
+/** Default: this app's own /api/tts route. */
+export const KOKORO_VOICE: ServerVoice = {
+  url: (text, lang, speed) => `/api/tts?lang=${lang}&speed=${speed.toFixed(2)}&text=${encodeURIComponent(text)}`,
+};
+
+/** The app's 0.9 default rate = the model's natural speed. */
+const speedOf = (rate: number) => Math.max(0.6, Math.min(1.5, rate / 0.9));
 
 export class Speaker {
   rate = 0.9;
   lang: SpeechLang = "hi";
-  /** when set, spoken messages use the server's (better) voice; the browser voice is the fallback */
+  /** when set, spoken messages use the server's voice (Kokoro); the browser voice is the fallback */
   server: ServerVoice | null = null;
+  /** browser voice chosen per language for this session (never flips between voices) */
+  private chosen = new Map<SpeechLang, SpeechSynthesisVoice>();
   private audio: HTMLAudioElement | null = null;
   private clips = new Map<string, string>(); // text → object URL (small, per session)
   private queue: QueueItem[] = [];
@@ -158,7 +186,11 @@ export class Speaker {
     const u = new SpeechSynthesisUtterance(item.text);
     u.lang = BCP47[item.lang];
     u.rate = this.rate;
-    const voice = pickVoice(this.voices, item.lang);
+    let voice = this.chosen.get(item.lang) ?? null;
+    if (!voice) {
+      voice = pickVoice(this.voices, item.lang);
+      if (voice) this.chosen.set(item.lang, voice);
+    }
     if (voice) u.voice = voice;
     u.onend = () => this.finish(item);
     u.onerror = () => this.finish(item);
@@ -174,10 +206,11 @@ export class Speaker {
     const server = this.server;
     if (!server || typeof Audio === "undefined") return false;
     try {
-      const key = `${item.lang}|${item.text}`;
+      const speed = speedOf(this.rate);
+      const key = `${item.lang}|${speed.toFixed(2)}|${item.text}`;
       let url = this.clips.get(key);
       if (!url) {
-        const res = await fetch(server.url(item.text, item.lang));
+        const res = await fetch(server.url(item.text, item.lang, speed), { signal: AbortSignal.timeout(15000) });
         if (!res.ok) return false;
         url = URL.createObjectURL(await res.blob());
         if (this.clips.size > 60) {
@@ -189,8 +222,6 @@ export class Speaker {
       }
       if (this.current !== item) return true; // cancelled while loading
       const a = new Audio(url);
-      a.playbackRate = Math.max(0.6, Math.min(1.4, this.rate / 0.9)); // the app's 0.9 default = natural speed
-      (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
       this.audio = a;
       a.onended = () => this.finish(item);
       a.onerror = () => this.finish(item);

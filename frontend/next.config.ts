@@ -24,7 +24,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   outputFileTracingRoot: __dirname,
   // Transformers.js: Node-only backends must never reach the browser bundle.
-  serverExternalPackages: ["sharp", "onnxruntime-node"],
+  // kokoro-js (server TTS) and its own transformers/onnxruntime-node copy stay unbundled.
+  serverExternalPackages: ["sharp", "onnxruntime-node", "kokoro-js", "phonemizer"],
+  // The TTS route loads the voice files from disk; ship them with the standalone server.
+  outputFileTracingIncludes: { "/api/tts": ["./tts-voices/**/*"] },
   webpack(config, { isServer }) {
     config.resolve.alias = {
       ...config.resolve.alias,
