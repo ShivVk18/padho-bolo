@@ -133,6 +133,11 @@ export default function Read() {
     finishRef.current = finish;
   }, [finish]);
 
+  // Pre-warm the first sentence of the story so "Listen" starts immediately when tapped.
+  useEffect(() => {
+    if (passage?.text) speaker.prefetch(passage.text, passage.language);
+  }, [passage?.text, passage?.language]);
+
   const start = async () => {
     if (!child || !passage || busy) return;
     speaker.cancel();

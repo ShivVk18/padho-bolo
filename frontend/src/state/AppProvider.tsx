@@ -9,7 +9,7 @@ import { connectionOf, decideMode, isDemoUrl, serverReachable } from "@/lib/mode
 import { clearChildrenCache, clearPrefs, loadChildrenCache, loadPrefs, savePrefs, DEFAULT_PREFS, type Prefs } from "@/lib/prefs";
 import { qk } from "@/lib/queryKeys";
 import { demoBackend, localBackend, serverBackend, type Backend } from "@/lib/service";
-import { KOKORO_VOICE, speaker } from "@/lib/tts";
+import { SERVER_VOICE, speaker } from "@/lib/tts";
 import { useBackGuardStore } from "@/components/app/shell/backGuardStore";
 import { I18nContext, translate, type Lang } from "@/i18n";
 import { AppContext, type AppState } from "./context";
@@ -84,8 +84,8 @@ export function AppProvider({
   const serverTts =
     !demo && health.kind === "ok" && (health.health as { tts?: string }).tts !== undefined && (health.health as { tts?: string }).tts !== "none";
   useEffect(() => {
-    // Kokoro (open-weight) on this app's own server; the browser voice only if that fails.
-    speaker.server = serverTts ? { url: (text, l, speed) => `${API_BASE}/tts?lang=${l}&speed=${speed.toFixed(2)}&text=${encodeURIComponent(text)}` } : KOKORO_VOICE;
+    // The TTS service (backend/, via /api/tts); the browser's own voice only if that fails.
+    speaker.server = serverTts ? { url: (text, l, speed) => `${API_BASE}/tts?lang=${l}&speed=${speed.toFixed(2)}&text=${encodeURIComponent(text)}` } : SERVER_VOICE;
   }, [serverTts]);
 
   useEffect(() => {

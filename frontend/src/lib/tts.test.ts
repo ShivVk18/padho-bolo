@@ -99,6 +99,47 @@ describe("Speaker queue", () => {
     delete (window as { speechSynthesis?: unknown }).speechSynthesis;
     await expect(new Speaker().speak("नमस्ते")).resolves.toBeUndefined();
   });
+
+  it("uses the TTS service for both Hindi and English, even when the device has Indian voices", async () => {
+    const playedUrls: string[] = [];
+    class FakeAudio {
+      src: string;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(src: string) {
+        this.src = src;
+        playedUrls.push(src);
+      }
+      play() {
+        queueMicrotask(() => this.onended?.());
+        return Promise.resolve();
+      }
+      pause() {}
+    }
+    vi.stubGlobal("Audio", FakeAudio);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 })));
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: vi.fn((b: Blob) => `blob:${b.size}:${playedUrls.length}`),
+      revokeObjectURL: vi.fn(),
+    });
+
+    const s = new Speaker();
+    const serverUrls: string[] = [];
+    s.server = {
+      url: (text, lang, speed) => {
+        const u = `/api/tts?lang=${lang}&speed=${speed.toFixed(2)}&text=${text}`;
+        serverUrls.push(u);
+        return u;
+      },
+    };
+    await s.speak("नमस्ते", "hi");
+    await s.speak("Hello", "en");
+    expect(serverUrls.length).toBe(2);
+    expect(serverUrls[0]).toContain("lang=hi");
+    expect(serverUrls[1]).toContain("lang=en");
+    expect(env.spoken.length).toBe(0);
+  });
 });
 
 describe("splitForSpeech", () => {
@@ -108,6 +149,10 @@ describe("splitForSpeech", () => {
       "नाव पानी में चली। राजू ताली बजाने लगा।",
     ]);
     expect(splitForSpeech("Hello! I'm Ollie the Owl.")).toEqual(["Hello! I'm Ollie the Owl."]);
+    expect(splitForSpeech("आज बारिश हुई। राजू ने कागज़ की नाव बनाई।", 160, 60)).toEqual([
+      "आज बारिश हुई।",
+      "राजू ने कागज़ की नाव बनाई।",
+    ]);
     const long = "word ".repeat(80).trim() + ".";
     expect(splitForSpeech(long).every((p) => p.length <= 160)).toBe(true);
     expect(splitForSpeech(long).join(" ")).toBe(long);

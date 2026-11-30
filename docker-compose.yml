@@ -6,11 +6,24 @@
 # Every variable has a default; no .env file is needed.
 
 services:
+  # Text-to-speech API (backend/: FastAPI + Piper — Indian female Hindi voice, English voice).
+  # Only the web container talks to it; no port is published.
+  tts:
+    build:
+      context: ./backend
+    image: padho-bolo-tts
+    pull_policy: build
+    restart: unless-stopped
+
   web:
     build:
       context: ./frontend
     image: padho-bolo
+    pull_policy: build
     restart: unless-stopped
+    depends_on:
+      tts:
+        condition: service_healthy
     # The Gemini key: frontend/.env (same file `npm run dev` uses) or a .env next to this file. Passed at
     # run time, never baked into the image; read per request by frontend/src/app/api/ai/* (restart to change).
     env_file:
@@ -19,6 +32,7 @@ services:
       - path: ./.env
         required: false
     environment:
+      TTS_API_URL: http://tts:8000
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
       GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-low}
       GEMINI_TIMEOUT_SEC: ${GEMINI_TIMEOUT_SEC:-15}

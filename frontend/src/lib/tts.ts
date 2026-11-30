@@ -1,5 +1,5 @@
 // Text-to-speech with our own queue, so that speak() always replaces what is playing and every call
-// returns a promise. Voice: the open-weight Kokoro model on our server (/api/tts — the same female voice
+// returns a promise. Voice: the open-weight the TTS service model on our server (/api/tts — the same female voice
 // on every device); fallback: the browser's speechSynthesis, female voices only, kept stable per language.
 
 export type SpeechLang = "hi" | "en";
@@ -74,14 +74,14 @@ export function pickIndianVoice(voices: SpeechSynthesisVoice[], lang: SpeechLang
   return enIn.find((v) => FEMALE.test(v.name) || /google/i.test(v.name)) ?? hindi;
 }
 
-/** The server's voice: Kokoro (open-weight) via /api/tts — only for devices without an Indian voice. */
+/** The TTS service (backend/: Piper) via /api/tts. */
 export interface ServerVoice {
   /** URL that returns audio/wav for `text` in `lang` at `speed` (1 = natural) */
   url: (text: string, lang: SpeechLang, speed: number) => string;
 }
 
 /** Default: this app's own /api/tts route. */
-export const KOKORO_VOICE: ServerVoice = {
+export const SERVER_VOICE: ServerVoice = {
   url: (text, lang, speed) => `/api/tts?lang=${lang}&speed=${speed.toFixed(2)}&text=${encodeURIComponent(text)}`,
 };
 
@@ -89,35 +89,52 @@ export const KOKORO_VOICE: ServerVoice = {
 const speedOf = (rate: number) => Math.max(0.6, Math.min(1.5, rate / 0.9));
 
 /**
- * Splits text into sentence-sized pieces for the server voice (exported for tests). Very short sentences
- * are joined with the next one; pieces stay under ~160 characters.
+ * Splits text into sentence-sized pieces for the TTS service (exported for tests). Very short sentences are
+ * joined with the next one; pieces stay under `max` characters. When `firstMax` is set, the very
+ * first piece is kept short (never merged with a second sentence) so audio starts playing sooner.
  */
-export function splitForSpeech(text: string, max = 160): string[] {
+export function splitForSpeech(text: string, max = 160, firstMax?: number): string[] {
   const sentences = text.replace(/\s+/g, " ").trim().match(/[^।.!?]+[।.!?]*["'”’)]*\s*/g) ?? [text];
   const out: string[] = [];
   let cur = "";
+  const push = (piece: string) => {
+    let rest = piece;
+    const limit = out.length === 0 && firstMax ? firstMax : max;
+    while (rest.length > limit) {
+      const cap = out.length === 0 && firstMax ? firstMax : max;
+      const minCut = Math.min(40, Math.floor(cap / 2));
+      const cut =
+        rest.lastIndexOf(",", cap) > minCut
+          ? rest.lastIndexOf(",", cap) + 1
+          : rest.lastIndexOf(" ", cap) > minCut
+            ? rest.lastIndexOf(" ", cap)
+            : cap;
+      out.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+  };
   for (const raw of sentences) {
     const sentence = raw.trim();
     if (!sentence) continue;
+    if (firstMax && out.length === 0 && !cur) {
+      push(sentence);
+      continue;
+    }
     if (cur && (cur.length >= 40 || cur.length + sentence.length + 1 > max)) {
-      out.push(cur);
+      push(cur);
       cur = "";
     }
     cur = cur ? `${cur} ${sentence}` : sentence;
-    while (cur.length > max) {
-      const cut = cur.lastIndexOf(",", max) > 40 ? cur.lastIndexOf(",", max) + 1 : cur.lastIndexOf(" ", max) > 40 ? cur.lastIndexOf(" ", max) : max;
-      out.push(cur.slice(0, cut).trim());
-      cur = cur.slice(cut).trim();
-    }
   }
-  if (cur) out.push(cur);
+  if (cur) push(cur);
   return out.length ? out : [text];
 }
 
 export class Speaker {
   rate = 0.9;
   lang: SpeechLang = "hi";
-  /** when set, spoken messages use the server's voice (Kokoro); the browser voice is the fallback */
+  /** when set, spoken messages use the server's voice (the TTS service); the browser voice is the fallback */
   server: ServerVoice | null = null;
   /** the server voice has answered once (model loaded) */
   private warm = false;
@@ -198,6 +215,16 @@ export class Speaker {
     });
   }
 
+  /** Pre-synthesizes the first sentence of `text` into the clip cache so playback starts instantly. */
+  prefetch(text: string, lang: SpeechLang = this.lang): void {
+    const clean = text.trim();
+    if (!clean || typeof Audio === "undefined") return;
+    const first = splitForSpeech(clean, 160, 60)[0];
+    if (!first) return;
+    const speed = speedOf(this.rate);
+    if (this.server) void this.clip(this.server, first, lang, speed).catch(() => {});
+  }
+
   cancel(): void {
     this.blocked = null;
     const pending = [...this.queue];
@@ -227,12 +254,12 @@ export class Speaker {
     }
     this.current = item;
     this.emit(true);
+    // The TTS service (/api/tts → Piper: Indian female Hindi voice) first; the browser's voice if it fails.
+    if (this.server && (await this.playServer(item, (t, l, sp) => this.clip(this.server!, t, l, sp)))) return;
+    if (this.current !== item) return;
     await this.loadVoices();
     if (this.current !== item) return; // cancelled while loading voices
-    // First choice: the device's Indian female voice (Google हिन्दी). The server voice only without one.
     const indian = pickIndianVoice(synth()?.getVoices().length ? synth()!.getVoices() : this.voices, item.lang);
-    if (!indian && this.server && (await this.playServer(item))) return;
-    if (this.current !== item) return;
     const s = synth();
     if (!s) return this.finish(item);
     if (!this.canPlaySound()) return this.holdUntilGesture(item);
@@ -258,18 +285,11 @@ export class Speaker {
     s.speak(u);
   }
 
-  /** Fetch (or reuse) the server clip for one piece of text; resolves to an object URL. */
-  private clip(server: ServerVoice, text: string, lang: SpeechLang, speed: number): Promise<string> {
-    const key = `${lang}|${speed.toFixed(2)}|${text}`;
+  /** Cache a generated clip URL (from local ONNX or server), evicting the oldest entry if needed. */
+  private cachedClip(key: string, make: () => Promise<string>): Promise<string> {
     const hit = this.clips.get(key);
     if (hit) return hit;
-    const p = (async () => {
-      // The first clip may wait for the server to load the voice model; one sentence takes 1–3 s after that.
-      const res = await fetch(server.url(text, lang, speed), { signal: AbortSignal.timeout(this.warm ? 30000 : 60000) });
-      if (!res.ok) throw new Error(`tts ${res.status}`);
-      this.warm = true;
-      return URL.createObjectURL(await res.blob());
-    })();
+    const p = make();
     p.catch(() => this.clips.delete(key));
     if (this.clips.size > 80) {
       const [k, old] = this.clips.entries().next().value as [string, Promise<string>];
@@ -280,23 +300,41 @@ export class Speaker {
     return p;
   }
 
+  /** Fetch (or reuse) the server clip for one piece of text; resolves to an object URL. */
+  private clip(server: ServerVoice, text: string, lang: SpeechLang, speed: number): Promise<string> {
+    return this.cachedClip(`srv|${lang}|${speed.toFixed(2)}|${text}`, async () => {
+      // The first clip may wait for the server to load the voice model; one sentence takes 1–3 s after that.
+      const res = await fetch(server.url(text, lang, speed), { signal: AbortSignal.timeout(this.warm ? 30000 : 60000) });
+      if (!res.ok) throw new Error(`tts ${res.status}`);
+      this.warm = true;
+      return URL.createObjectURL(await res.blob());
+    });
+  }
+
   /**
-   * Play the server voice sentence by sentence: the first sentence starts after ~2 s and the next one is
-   * generated while the current one plays, so long texts (a story, a result) never wait for the whole
-   * text. false → fall back to the browser voice (only if the very first sentence fails).
+   * Play the TTS service sentence by sentence (in-browser ONNX or server): the first sentence starts promptly and
+   * the next one is generated while the current one plays, so long texts never wait for the whole text.
+   * false → fall back to the next voice (only if the very first sentence fails).
    */
-  private async playServer(item: QueueItem): Promise<boolean> {
-    const server = this.server;
-    if (!server || typeof Audio === "undefined") return false;
+  private async playServer(
+    item: QueueItem,
+    getClip: (text: string, lang: SpeechLang, speed: number) => Promise<string>,
+  ): Promise<boolean> {
+    if (typeof Audio === "undefined") return false;
     const speed = speedOf(this.rate);
-    const parts = splitForSpeech(item.text);
+    const parts = splitForSpeech(item.text, 160, 60);
     let started = false;
     try {
-      let next = this.clip(server, parts[0], item.lang, speed);
+      const inflight = new Map<number, Promise<string>>();
+      const ensure = (idx: number) => {
+        if (idx < parts.length && !inflight.has(idx)) inflight.set(idx, getClip(parts[idx], item.lang, speed));
+      };
+      ensure(0);
       for (let i = 0; i < parts.length; i++) {
-        const url = await next;
+        ensure(i + 1);
+        ensure(i + 2);
+        const url = await inflight.get(i)!;
         if (this.current !== item) return true; // cancelled while loading
-        if (i + 1 < parts.length) next = this.clip(server, parts[i + 1], item.lang, speed); // prefetch
         if (!this.canPlaySound()) {
           this.holdUntilGesture(item);
           return true;

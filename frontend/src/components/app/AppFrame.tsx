@@ -15,7 +15,7 @@ export default function AppFrame({ children }: { children: ReactNode }) {
   // Re-open the in-browser models the parent enabled before (from the browser cache).
   useEffect(() => {
     autoLoad();
-    // Load the server's voice model (Kokoro) now, so the first spoken message doesn't wait for it.
+    // Wake the TTS service now, so the first spoken message doesn't wait for it.
     void fetch("/api/tts?warm=1").catch(() => {});
   }, []);
   return (
