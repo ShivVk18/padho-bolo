@@ -12,6 +12,7 @@ import { useI18n } from "@/i18n";
 import { useApp } from "@/state/context";
 import { ChildSwitcher } from "./ChildSwitcher";
 import { ConnectionPill } from "./ConnectionPill";
+import { ModelPill } from "./ModelPill";
 import { BackArrow, OwlLogo } from "./icons";
 import { useScreenMetaStore } from "./screenMeta";
 import type { ShellConfig } from "./shellRules";
@@ -145,10 +146,12 @@ export function TopBar({
             {title}
           </p>
           {phone && <ConnectionPill />}
+          {phone && <ModelPill />}
         </div>
 
         {!phone && <ChildSwitcher />}
         {!phone && <ConnectionPill />}
+        {!phone && <ModelPill />}
         {meta.speak && (
           <ListenButton text={meta.speak} variant="icon" label={phone ? t("nav_replay") : t("web_listen_page")} testId="topbar-listen" />
         )}

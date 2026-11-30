@@ -15,6 +15,9 @@ export const shellHi = {
   nav_no: "नहीं",
 
   nav_conn_online: "जुड़ा है",
+  nav_asr_downloading: "आवाज़ मॉडल {pct}%",
+  nav_asr_ready: "आवाज़ मॉडल तैयार",
+  nav_asr_error: "आवाज़ मॉडल नहीं चला",
   nav_conn_starting: "सर्वर शुरू हो रहा है",
   nav_conn_offline: "इसी फ़ोन पर",
   nav_conn_demo: "डेमो",
@@ -73,6 +76,9 @@ export const shellEn: Record<keyof typeof shellHi, string> = {
   nav_no: "No",
 
   nav_conn_online: "Connected",
+  nav_asr_downloading: "Speech model {pct}%",
+  nav_asr_ready: "Speech model ready",
+  nav_asr_error: "Speech model failed",
   nav_conn_starting: "Server is starting",
   nav_conn_offline: "On this device",
   nav_conn_demo: "Demo",
