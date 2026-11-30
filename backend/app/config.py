@@ -59,6 +59,17 @@ class Settings(BaseSettings):
     AUTH_REQUIRED: bool = True
     SESSION_DAYS: int = 60
 
+    # --- Spoken messages (v4 TTS) ---------------------------------------------------
+    # auto: Sarvam Bulbul if SARVAM_API_KEY is set, else local Piper (no key), else the browser's voice.
+    TTS_PROVIDER: str = "auto"  # auto | piper | sarvam | none
+    TTS_VOICE_HI: str = "hi_IN-priyamvada-medium"  # female Hindi Piper voice (dataset CC BY-NC-SA 4.0)
+    TTS_VOICE_EN: str = "en_US-amy-medium"
+    TTS_DIR: str = "./data/voices"
+    TTS_CACHE_DIR: str = "./data/tts-cache"
+    SARVAM_API_KEY: Optional[str] = None  # optional; never required
+    SARVAM_SPEAKER: str = "anushka"
+    SARVAM_MODEL: str = "bulbul:v2"
+
     # --- Storage ----------------------------------------------------------------
     DATABASE_URL: str = "sqlite:///./data/padho.db"
 
@@ -72,7 +83,7 @@ class Settings(BaseSettings):
 
     VERSION: str = VERSION
 
-    @field_validator("WHISPER_DOWNLOAD_ROOT", mode="before")
+    @field_validator("WHISPER_DOWNLOAD_ROOT", "SARVAM_API_KEY", mode="before")
     @classmethod
     def _empty_to_none(cls, v):
         return v or None

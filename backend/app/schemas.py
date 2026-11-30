@@ -28,6 +28,7 @@ class Health(BaseModel):
     whisper_model: str
     live_model: str
     asr_mock: bool
+    tts: Literal["sarvam", "piper", "none"] = "none"
     version: str
     uptime_sec: int
 

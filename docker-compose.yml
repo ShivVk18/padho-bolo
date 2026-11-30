@@ -17,6 +17,11 @@ x-backend-env: &backend-env
   WHISPER_COMPUTE: ${WHISPER_COMPUTE:-int8}
   ASR_MOCK: ${ASR_MOCK:-0}
   HF_HOME: /models
+  # Spoken messages: local Piper female Hindi voice (no key). Optional SARVAM_API_KEY → Sarvam Bulbul.
+  TTS_PROVIDER: ${TTS_PROVIDER:-auto}
+  TTS_DIR: /models/piper
+  TTS_CACHE_DIR: /data/tts-cache
+  SARVAM_API_KEY: ${SARVAM_API_KEY:-}
 
 services:
   models-init:

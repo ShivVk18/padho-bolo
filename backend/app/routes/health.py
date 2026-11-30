@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from sqlalchemy import text
 from sqlmodel import Session
 
-from app import asr, db, feedback
+from app import asr, db, feedback, tts
 from app.config import settings
 from app.schemas import Health
 
@@ -36,6 +36,7 @@ def health() -> Health:  # sync: the (cached, 1 s) Ollama probe runs in the thre
         whisper_model="mock" if settings.ASR_MOCK else settings.WHISPER_MODEL,
         live_model="mock" if settings.ASR_MOCK else f"hi:{asr.live_model_name('hi')}, en:{asr.live_model_name('en')}",
         asr_mock=settings.ASR_MOCK,
+        tts=tts.status() if tts.status() in ("sarvam", "piper") else "none",
         version=settings.VERSION,
         uptime_sec=int(time.monotonic() - _STARTED),
     )

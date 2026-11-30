@@ -20,9 +20,13 @@ const BCP47: Record<SpeechLang, string> = { hi: "hi-IN", en: "en-IN" };
 export function pickVoice(voices: SpeechSynthesisVoice[], lang: SpeechLang): SpeechSynthesisVoice | null {
   const norm = (l: string) => l.replace("_", "-").toLowerCase();
   if (lang === "hi") {
-    const hindi = voices.filter((v) => norm(v.lang).startsWith("hi"));
+    // Prefer warm female voices (Google हिन्दी, Lekha, Kalpana, Swara); known male voices last.
+    const hindi = voices
+      .filter((v) => norm(v.lang).startsWith("hi"))
+      .sort((a, b) => Number(/rishi|hemant|madhur|male/i.test(a.name)) - Number(/rishi|hemant|madhur|male/i.test(b.name)));
     return (
       hindi.find((v) => /google/i.test(v.name) && /(हिन्दी|hindi)/i.test(v.name)) ??
+      hindi.find((v) => /lekha|kalpana|swara|female/i.test(v.name)) ??
       hindi.find((v) => /google/i.test(v.name)) ??
       hindi.find((v) => norm(v.lang) === "hi-in") ??
       hindi[0] ??
@@ -33,9 +37,19 @@ export function pickVoice(voices: SpeechSynthesisVoice[], lang: SpeechLang): Spe
   return en.find((v) => norm(v.lang) === "en-in") ?? en.find((v) => /google/i.test(v.name)) ?? en[0] ?? null;
 }
 
+/** v4: the server's voice (Piper female Hindi, or Sarvam Bulbul with a key). Set by the app when available. */
+export interface ServerVoice {
+  /** URL that returns audio/wav for `text` in `lang` */
+  url: (text: string, lang: SpeechLang) => string;
+}
+
 export class Speaker {
   rate = 0.9;
   lang: SpeechLang = "hi";
+  /** when set, spoken messages use the server's (better) voice; the browser voice is the fallback */
+  server: ServerVoice | null = null;
+  private audio: HTMLAudioElement | null = null;
+  private clips = new Map<string, string>(); // text → object URL (small, per session)
   private queue: QueueItem[] = [];
   private current: QueueItem | null = null;
   private voices: SpeechSynthesisVoice[] = [];
@@ -99,7 +113,7 @@ export class Speaker {
 
   /** Appends `text` after whatever is already queued. */
   enqueue(text: string, lang: SpeechLang = this.lang): Promise<void> {
-    if (!text.trim() || !synth()) return Promise.resolve();
+    if (!text.trim() || (!synth() && !this.server)) return Promise.resolve();
     return new Promise<void>((resolve) => {
       this.queue.push({ text, lang, resolve });
       if (!this.current) void this.next();
@@ -113,6 +127,10 @@ export class Speaker {
     this.current = null;
     clearTimeout(this.safety);
     synth()?.cancel();
+    if (this.audio) {
+      this.audio.pause();
+      this.audio = null;
+    }
     cur?.resolve();
     pending.forEach((p) => p.resolve());
     if (cur) this.emit(false);
@@ -130,6 +148,8 @@ export class Speaker {
     }
     this.current = item;
     this.emit(true);
+    if (this.server && (await this.playServer(item))) return;
+    if (this.current !== item) return;
     await this.loadVoices();
     if (this.current !== item) return; // cancelled while loading voices
     const s = synth();
@@ -147,6 +167,39 @@ export class Speaker {
     clearTimeout(this.safety);
     this.safety = setTimeout(() => this.finish(item), estimateMs);
     s.speak(u);
+  }
+
+  /** Play the server voice; false → fall back to the browser voice. */
+  private async playServer(item: QueueItem): Promise<boolean> {
+    const server = this.server;
+    if (!server || typeof Audio === "undefined") return false;
+    try {
+      const key = `${item.lang}|${item.text}`;
+      let url = this.clips.get(key);
+      if (!url) {
+        const res = await fetch(server.url(item.text, item.lang));
+        if (!res.ok) return false;
+        url = URL.createObjectURL(await res.blob());
+        if (this.clips.size > 60) {
+          const [k, old] = this.clips.entries().next().value as [string, string];
+          URL.revokeObjectURL(old);
+          this.clips.delete(k);
+        }
+        this.clips.set(key, url);
+      }
+      if (this.current !== item) return true; // cancelled while loading
+      const a = new Audio(url);
+      a.playbackRate = Math.max(0.6, Math.min(1.4, this.rate / 0.9)); // the app's 0.9 default = natural speed
+      (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+      this.audio = a;
+      a.onended = () => this.finish(item);
+      a.onerror = () => this.finish(item);
+      await a.play();
+      return true;
+    } catch {
+      this.audio = null;
+      return this.current !== item; // autoplay blocked / network: use the browser voice instead
+    }
   }
 
   private finish(item: QueueItem) {

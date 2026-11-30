@@ -15,7 +15,7 @@ from app.config import settings
 from fastapi import Depends
 
 from app import auth as auth_logic
-from app.routes import assess, attempts, auth, children, dashboard, health, level, passages, practice, progress, ws
+from app.routes import assess, attempts, auth, children, dashboard, health, level, passages, practice, progress, tts, ws
 from app.routes.errors import install_error_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -47,7 +47,7 @@ app.add_middleware(
 install_error_handlers(app)
 
 # Public: health, auth, the reading WebSocket (it checks the token itself — browsers can't set headers).
-for _module in (health, auth, ws):
+for _module in (health, auth, ws, tts):
     app.include_router(_module.router, prefix="/api")
 # Everything about children needs a logged-in parent (v4); require_child enforces ownership.
 for _module in (children, passages, assess, attempts, progress, practice, level, dashboard):

@@ -15,6 +15,7 @@ MESSAGES: dict[str, tuple[int, str, str]] = {
     "login_invalid": (422, "सही ईमेल या 10 अंकों का फ़ोन नंबर लिखिए।", "Enter a valid email or a 10-digit phone number."),
     "login_throttled": (429, "बहुत बार गलत पासवर्ड। 10 मिनट बाद फिर कोशिश कीजिए।", "Too many attempts. Try again in 10 minutes."),
     "story_invalid": (422, "यह कहानी नियमों पर खरी नहीं उतरी। दूसरी कहानी बनाते हैं।", "The generated story did not pass the checks (script, length, practice words, safe words)."),
+    "tts_unavailable": (503, "आवाज़ अभी नहीं बन पाई।", "Speech is not available right now."),
     "attempt_not_found": (404, "यह नतीजा नहीं मिला।", "Attempt not found."),
     "word_invalid": (422, "यह शब्द सही नहीं है।", "Invalid practice word."),
     "BUSY": (503, "अभी बहुत बच्चे पढ़ रहे हैं। थोड़ी देर में फिर कोशिश कीजिए।", "Too many readers right now. Please try again shortly."),

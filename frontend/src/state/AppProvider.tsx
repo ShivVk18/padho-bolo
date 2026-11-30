@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { QueryClientContext } from "@tanstack/react-query";
 import type { AssessResult, Child, ChildCreate, Passage, ReadingLanguage } from "@contracts/types";
-import { pollHealth, type HealthState } from "@/lib/api";
+import { API_BASE, pollHealth, type HealthState } from "@/lib/api";
 import { clearLocalData } from "@/lib/db";
 import { connectionOf, decideMode, isDemoUrl, serverReachable } from "@/lib/mode";
 import { clearChildrenCache, clearPrefs, loadChildrenCache, loadPrefs, savePrefs, DEFAULT_PREFS, type Prefs } from "@/lib/prefs";
@@ -80,6 +80,13 @@ export function AppProvider({
   }, [demo, pollHealthFn, queryClient]);
 
   // Speech settings follow prefs.
+  // v4: use the server's voice (Piper female Hindi / Sarvam) when the server offers one.
+  const serverTts =
+    !demo && health.kind === "ok" && (health.health as { tts?: string }).tts !== undefined && (health.health as { tts?: string }).tts !== "none";
+  useEffect(() => {
+    speaker.server = serverTts ? { url: (text, l) => `${API_BASE}/tts?lang=${l}&text=${encodeURIComponent(text)}` } : null;
+  }, [serverTts]);
+
   useEffect(() => {
     speaker.rate = prefs.rate;
     speaker.lang = prefs.lang;
@@ -306,7 +313,7 @@ export function AppProvider({
     deleteAll,
     user: authUser,
     logout,
-    hindiVoice,
+    hindiVoice: serverTts ? true : hindiVoice, // the server voice speaks Hindi even if this browser has none
     say,
   };
 

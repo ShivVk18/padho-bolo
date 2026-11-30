@@ -22,6 +22,8 @@ export interface Health {
   live_model: string;
   /** true when ASR_MOCK=1 (CI / E2E): transcripts are scripted, not real. */
   asr_mock: boolean;
+  /** v4: the server's voice for spoken messages ("none" → the browser's own voice) */
+  tts?: "sarvam" | "piper" | "none";
   version: string;
   uptime_sec: number;
 }

@@ -53,7 +53,7 @@ def test_health(client):
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"status", "whisper", "live", "llm", "db", "whisper_model", "live_model",
-                         "asr_mock", "version", "uptime_sec"}
+                         "asr_mock", "tts", "version", "uptime_sec"}
     assert body["whisper"] == "ready" and body["llm"] == "unavailable" and body["version"] == settings.VERSION
     assert body["status"] == "ok" and body["db"] == "ok" and body["asr_mock"] is False
     assert isinstance(body["uptime_sec"], int)
